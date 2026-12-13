@@ -50,6 +50,12 @@ $dictionary = array(
 	'CHARTS_AXIS_COLOR'      => 'Axis colour',
 	'CHARTS_TICK_COLOR'      => 'Scale (tick) colour',
 	'CHARTS_LABEL_COLOR'     => 'Axis label colour',
+	'CHARTS_WIDGET_BG'       => 'Widget background',
+	'CHARTS_PLOT_BG'         => 'Plot area background',
+	'CHARTS_PLOT_BG2'        => 'Background gradient (bottom colour)',
+	'CHARTS_GRID_COLOR'      => 'Grid colour',
+	'CHARTS_GRID_WIDTH'      => 'Grid line width, px',
+	'CHARTS_GRID_STEP'       => 'Grid step, px',
 );
 
 foreach ($dictionary as $key => $value) {

@@ -216,6 +216,16 @@ class charts extends module
         return '';
     }
 
+    // #rgb or #rrggbb only, normalized to #rrggbb (keeps charts.TYPE within 255 chars)
+    function uiColorRgb($v)
+    {
+        $v = strtolower(trim((string)$v));
+        if (preg_match('/^#([0-9a-f])([0-9a-f])([0-9a-f])$/', $v, $m)) {
+            return '#' . $m[1] . $m[1] . $m[2] . $m[2] . $m[3] . $m[3];
+        }
+        return preg_match('/^#[0-9a-f]{6}$/', $v) ? $v : '';
+    }
+
     function uiNumber($v)
     {
         $v = str_replace(',', '.', trim((string)$v));
@@ -247,9 +257,13 @@ class charts extends module
         $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
         $height = isset($ui['height']) ? (int)$ui['height'] : 0;
         $res['height'] = ($height >= 100 && $height <= 2000) ? $height : 0;
-        foreach (array('axisc', 'tickc', 'labelc') as $k) {
-            $res[$k] = $this->uiColor(isset($ui[$k]) ? $ui[$k] : '');
+        foreach (array('axisc', 'tickc', 'labelc', 'bg', 'pbg', 'pbg2', 'gc') as $k) {
+            $res[$k] = $this->uiColorRgb(isset($ui[$k]) ? $ui[$k] : '');
         }
+        $gw = isset($ui['gw']) ? (int)$ui['gw'] : 0;
+        $res['gw'] = ($gw >= 1 && $gw <= 5) ? $gw : 0;
+        $gs = isset($ui['gs']) ? (int)$ui['gs'] : 0;
+        $res['gs'] = ($gs >= 20 && $gs <= 400) ? $gs : 0;
         return $res;
     }
 

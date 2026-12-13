@@ -50,6 +50,12 @@ $dictionary = array(
 	'CHARTS_AXIS_COLOR'      => 'Цвет осей',
 	'CHARTS_TICK_COLOR'      => 'Цвет шкал (делений)',
 	'CHARTS_LABEL_COLOR'     => 'Цвет подписей осей',
+	'CHARTS_WIDGET_BG'       => 'Фон виджета',
+	'CHARTS_PLOT_BG'         => 'Фон области графика',
+	'CHARTS_PLOT_BG2'        => 'Градиент фона (нижний цвет)',
+	'CHARTS_GRID_COLOR'      => 'Цвет сетки',
+	'CHARTS_GRID_WIDTH'      => 'Толщина линий сетки, px',
+	'CHARTS_GRID_STEP'       => 'Шаг сетки, px',
 );
 
 foreach ($dictionary as $key => $value) {

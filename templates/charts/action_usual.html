@@ -83,12 +83,32 @@
   } else if (cu.legend === 'right') {
    config.legend = {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'};
   }
+  config.chart = config.chart || {};
+  if (cu.bg) {
+   config.chart.style = config.chart.style || {};
+   config.chart.style.backgroundColor = cu.bg;
+  }
   if (!isGauge && type !== 'pie') {
+   if (cu.pbg) {
+    config.chart.plotBackgroundColor = cu.pbg2 ? {
+     linearGradient: {x1: 0, y1: 0, x2: 0, y2: 1},
+     stops: [[0, cu.pbg], [1, cu.pbg2]]
+    } : cu.pbg;
+   }
    if (cu.grid === 'off') {
     yAxes.forEach(function (a) { a.gridLineWidth = 0; });
-   } else if (cu.grid === 'xy') {
-    config.xAxis = config.xAxis || {};
-    config.xAxis.gridLineWidth = 1;
+   } else {
+    var gridAxes = yAxes.slice();
+    if (cu.grid === 'xy') {
+     config.xAxis = config.xAxis || {};
+     config.xAxis.gridLineWidth = cu.gw || 1;
+     gridAxes.push(config.xAxis);
+    }
+    gridAxes.forEach(function (a) {
+     if (cu.gc) a.gridLineColor = cu.gc;
+     if (cu.gw) a.gridLineWidth = cu.gw;
+     if (cu.gs) a.tickPixelInterval = cu.gs;
+    });
    }
   }
   (config.series || []).forEach(function (s, i) {

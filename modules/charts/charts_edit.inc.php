@@ -43,6 +43,12 @@
     'axisc'=>gr('ui_axisc_on') ? gr('ui_axisc') : '',
     'tickc'=>gr('ui_tickc_on') ? gr('ui_tickc') : '',
     'labelc'=>gr('ui_labelc_on') ? gr('ui_labelc') : '',
+    'bg'=>gr('ui_bg_on') ? gr('ui_bg') : '',
+    'pbg'=>gr('ui_pbg_on') ? gr('ui_pbg') : '',
+    'pbg2'=>gr('ui_pbg2_on') ? gr('ui_pbg2') : '',
+    'gc'=>gr('ui_gc_on') ? gr('ui_gc') : '',
+    'gw'=>gr('ui_gw'),
+    'gs'=>gr('ui_gs'),
    ));
    }
 
@@ -187,7 +193,7 @@
   foreach($chart_ui as $k=>$v) {
    $out['UI_'.strtoupper($k)]=$v;
   }
-  foreach(array('axisc'=>'#ccd6eb', 'tickc'=>'#ccd6eb', 'labelc'=>'#666666') as $k=>$default) {
+  foreach(array('axisc'=>'#ccd6eb', 'tickc'=>'#ccd6eb', 'labelc'=>'#666666', 'bg'=>'#ffffff', 'pbg'=>'#ffffff', 'pbg2'=>'#e6e6e6', 'gc'=>'#e6e6e6') as $k=>$default) {
    $out['UI_'.strtoupper($k).'_ON']=$chart_ui[$k]!='' ? 1 : 0;
    $out['UI_'.strtoupper($k)]=$chart_ui[$k]!='' ? $chart_ui[$k] : $default;
   }

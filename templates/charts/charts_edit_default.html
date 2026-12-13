@@ -185,6 +185,60 @@
   cursor: pointer;
  }
 </style>
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_gc_on" value="1"[#if UI_GC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_gc" value="[#UI_GC#]" onInput="this.form.elements['ui_gc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_WIDTH#>:</label>
+ <div class="col-lg-4">
+  <input type="number" min="1" max="5" class="form-control" name="ui_gw" value="[#if UI_GW!="0"#][#UI_GW#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_STEP#>:</label>
+ <div class="col-lg-4">
+  <input type="number" min="20" max="400" step="10" class="form-control" name="ui_gs" value="[#if UI_GS!="0"#][#UI_GS#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_WIDGET_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_bg_on" value="1"[#if UI_BG_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_bg" value="[#UI_BG#]" onInput="this.form.elements['ui_bg_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_PLOT_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_pbg_on" value="1"[#if UI_PBG_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_pbg" value="[#UI_PBG#]" onInput="this.form.elements['ui_pbg_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_PLOT_BG2#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_pbg2_on" value="1"[#if UI_PBG2_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_pbg2" value="[#UI_PBG2#]" onInput="this.form.elements['ui_pbg2_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
 <div class="form-group">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_AXIS_COLOR#>:</label>
  <div class="col-lg-4">
