@@ -117,6 +117,7 @@ series: [
    tooltip: {
    valueSuffix: ' [#UNIT#]',
    [#if KIND="range"#]pointFormat: '<span style="color:{series.color}">{point.low} – {point.high}</span>',[#endif#]
+   [#if TYPE="scatter"#]headerFormat: '<span style="font-size:10px">{point.key}</span><br/>', pointFormat: '<span style="color:{series.color}">\u25CF</span> {series.name}: <b>{point.y}</b><br/>', xDateFormat: '%e.%m %H:%M',[#endif#]
   },
   [#if STEP="1"#]step: 'left',[#endif#]
   [#if NO_MARKERS="1"#]

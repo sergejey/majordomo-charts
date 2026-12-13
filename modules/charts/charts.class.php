@@ -872,8 +872,12 @@ class charts extends module
             }
             // heatmap, xrange, windrose and scatter shape the whole chart, chosen by the first series
             $chart['SPECIAL'] = '';
-            if ($chart['HISTORY_DEPTH'] > 0 && in_array($chart['FIRST_TYPE'], array('heatmap', 'xrange', 'windrose', 'scatter'), true)) {
+            if ($chart['HISTORY_DEPTH'] > 0 && in_array($chart['FIRST_TYPE'], array('heatmap', 'xrange', 'windrose', 'xy'), true)) {
                 $chart['SPECIAL'] = $chart['FIRST_TYPE'];
+            }
+            if ($chart['SPECIAL'] == 'xrange') {
+                // keep a row for every series, even one without data in the period
+                $chart['STATES_MAX'] = count($properties) - 1;
             }
             if ($chart['SPECIAL'] == 'heatmap') {
                 // the x axis covers the whole period, one column per local day
@@ -967,7 +971,7 @@ class charts extends module
     function seriesTypes()
     {
         return array('spline', 'spline_min', 'line', 'step', 'column', 'delta', 'area', 'area_stack', 'arearange', 'columnrange',
-            'heatmap', 'xrange', 'windrose', 'scatter', 'gauge', 'solidgauge', 'pie', 'bar');
+            'heatmap', 'xrange', 'windrose', 'scatter', 'xy', 'gauge', 'solidgauge', 'pie', 'bar');
     }
 
     // how one series is drawn and which data it asks for
@@ -993,7 +997,7 @@ class charts extends module
             $prop['KIND'] = 'states';
             return;
         }
-        if ($special == 'scatter') {
+        if ($special == 'xy') {
             // the first series gives X values for all others
             if ($i == 0) {
                 $prop['SIDX'] = '';
@@ -1018,7 +1022,7 @@ class charts extends module
             $prop['KIND'] = 'delta';
         } elseif ($prop['TYPE'] == 'arearange' || $prop['TYPE'] == 'columnrange') {
             $prop['KIND'] = 'range';
-        } elseif (in_array($prop['TYPE'], array('heatmap', 'xrange', 'windrose', 'scatter'), true)) {
+        } elseif (in_array($prop['TYPE'], array('heatmap', 'xrange', 'windrose', 'xy'), true)) {
             // whole-chart types placed after the first series are drawn as a plain line
             $prop['TYPE'] = 'spline';
         }
@@ -1246,18 +1250,25 @@ class charts extends module
             return $history;
         }
         if ($kind == 'states') {
-            // periods with a non-zero value: [from, to, value]
+            // runs of one value: [from, to, value]; for on/off series only the "on" runs
+            $binary = true;
+            foreach ($points as $p) {
+                if ($p[1] != 0 && $p[1] != 1) {
+                    $binary = false;
+                    break;
+                }
+            }
             $cur = null;
             $from = 0;
             foreach ($points as $p) {
                 if ($cur !== null && $p[1] == $cur) continue;
-                if ($cur !== null && $cur != 0) {
+                if ($cur !== null && ($cur != 0 || !$binary)) {
                     $history[] = array(($from + $diff) * 1000, ($p[0] + $diff) * 1000, $cur);
                 }
                 $cur = $p[1];
                 $from = $p[0];
             }
-            if ($cur !== null && $cur != 0 && $end_time > $from) {
+            if ($cur !== null && ($cur != 0 || !$binary) && $end_time > $from) {
                 $history[] = array(($from + $diff) * 1000, ($end_time + $diff) * 1000, $cur);
             }
             return $history;

@@ -187,9 +187,28 @@
   if (!series) return;
   var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
   if (kind === 'states') {
-   // [from, to, value] runs become bars on row idx
+   // [from, to, value] runs become bars on row idx; on/off keeps the series colour,
+   // other values get a colour each (a few values) or a blue-to-red scale (many values)
+   var values = [];
+   data.forEach(function (p) {
+    if (values.indexOf(p[2]) < 0) values.push(p[2]);
+   });
+   values.sort(function (a, b) { return a - b; });
+   series.chartsBinary = (values.length === 1 && values[0] === 1);
+   var palette = Highcharts.getOptions().colors || [];
+   var colorOf = function (v) {
+    if (series.chartsBinary) return undefined;
+    var n = values.indexOf(v);
+    if (values.length <= Math.min(8, palette.length)) return palette[n];
+    var r = n / (values.length - 1);
+    return r < 0.5 ? Highcharts.color('#3060cf').tweenTo(Highcharts.color('#fffbbc'), r * 2)
+     : Highcharts.color('#fffbbc').tweenTo(Highcharts.color('#c4463a'), (r - 0.5) * 2);
+   };
    series.setData(data.map(function (p) {
-    return {x: p[0], x2: p[1], y: idx, v: p[2]};
+    var point = {x: p[0], x2: p[1], y: idx, v: p[2]};
+    var c = colorOf(p[2]);
+    if (c) point.color = c;
+    return point;
    }));
    return;
   }
@@ -421,7 +440,8 @@
   chartsWrapExport();
   chartsSmoothTooltip();
   // heatmap, state bars, scatter and wind rose keep the default tooltip next to the point
-  var ownTooltip = (config.chart && config.chart.polar) || ['heatmap', 'xrange', 'scatter', 'bar'].indexOf(type) >= 0;
+  var ownTooltip = (config.chart && config.chart.polar) || ['heatmap', 'xrange', 'scatter', 'bar'].indexOf(type) >= 0 ||
+   (config.series || []).some(function (s) { return s.type === 'scatter'; });
   if (chartsIsTouch() && !isGauge && type !== 'pie' && !ownTooltip && config.xAxis && !Highcharts.isArray(config.xAxis)) {
    config.xAxis.crosshair = Highcharts.merge(config.xAxis.crosshair === true ? {} : (config.xAxis.crosshair || {}), {snap: false});
    config.tooltip = config.tooltip || {};

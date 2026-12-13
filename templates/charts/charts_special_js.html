@@ -132,6 +132,8 @@ config[#UNIQ_ID#] = {
    text: ''
   },
   reversed: true,
+  min: 0,
+  max: [#STATES_MAX#],
   categories: [[#begin PROPERTIES#]'[#TITLE#]'[#if LAST!="1"#], [#endif#][#end PROPERTIES#]]
  },
  legend: {
@@ -143,7 +145,20 @@ config[#UNIQ_ID#] = {
  plotOptions: {
   xrange: {
    borderRadius: 3,
-   grouping: false
+   grouping: false,
+   dataLabels: {
+    enabled: true,
+    inside: true,
+    style: {
+     fontSize: '10px',
+     fontWeight: 'normal',
+     textOutline: 'none'
+    },
+    // on/off series need no labels, other values are written on the bars
+    formatter: function () {
+     return this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1);
+    }
+   }
   }
  },
  series: [
@@ -232,7 +247,7 @@ config[#UNIQ_ID#] = {
 };
 [#endif SPECIAL#]
 
-[#if SPECIAL="scatter"#]
+[#if SPECIAL="xy"#]
 config[#UNIQ_ID#] = {
  chart: {
   type: 'scatter',
@@ -254,6 +269,8 @@ config[#UNIQ_ID#] = {
  },
  [#endif#]
  xAxis: {
+  minPadding: 0.05,
+  maxPadding: 0.05,
   title: {
    text: '[#SCATTER_X_TITLE#]'
   },
@@ -263,6 +280,8 @@ config[#UNIQ_ID#] = {
   gridLineWidth: 1
  },
  yAxis: {
+  minPadding: 0.05,
+  maxPadding: 0.05,
   title: {
    text: '[#SCATTER_Y_TITLE#]'
   },
