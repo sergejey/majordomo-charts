@@ -235,6 +235,52 @@
    chart.container.addEventListener(type, update, {passive: true});
   });
  }
+ // tooltip glides on animation frames instead of Highcharts' 32 ms setTimeout steps
+ function chartsSmoothTooltip() {
+  if (window.chartsTooltipSmooth || !Highcharts.Tooltip || !window.requestAnimationFrame) return;
+  window.chartsTooltipSmooth = true;
+  Highcharts.Tooltip.prototype.move = function (x, y, anchorX, anchorY) {
+   var tip = this, now = tip.now, noAnchor = tip.followPointer || tip.len > 1;
+   tip.chartsTarget = {x: x, y: y, anchorX: noAnchor ? undefined : anchorX, anchorY: noAnchor ? undefined : anchorY};
+   var animate = tip.options.animation !== false && !tip.isHidden && (Math.abs(x - now.x) > 1 || Math.abs(y - now.y) > 1);
+   if (!animate) {
+    if (tip.chartsFrame) cancelAnimationFrame(tip.chartsFrame);
+    tip.chartsFrame = null;
+    Highcharts.extend(now, tip.chartsTarget);
+    tip.getLabel().attr(now);
+    tip.drawTracker();
+    return;
+   }
+   if (tip.chartsFrame) return;
+   var last = null;
+   var step = function (time) {
+    var target = tip.chartsTarget;
+    if (!tip.label || tip.isHidden) {
+     tip.chartsFrame = null;
+     return;
+    }
+    var k = last === null ? 0.25 : 1 - Math.exp(-Math.min(64, time - last) / 60);
+    last = time;
+    ['x', 'y', 'anchorX', 'anchorY'].forEach(function (key) {
+     if (typeof target[key] !== 'number') {
+      now[key] = target[key];
+     } else {
+      now[key] = (typeof now[key] === 'number') ? now[key] + (target[key] - now[key]) * k : target[key];
+     }
+    });
+    var done = Math.abs(target.x - now.x) < 0.5 && Math.abs(target.y - now.y) < 0.5;
+    if (done) Highcharts.extend(now, target);
+    tip.label.attr(now);
+    if (done) {
+     tip.chartsFrame = null;
+     tip.drawTracker();
+     return;
+    }
+    tip.chartsFrame = requestAnimationFrame(step);
+   };
+   tip.chartsFrame = requestAnimationFrame(step);
+  };
+ }
  // applies options set in the chart editor on top of the template config
  function chartsApplyUi(config, cu, sus) {
   cu = cu || {};
@@ -334,6 +380,7 @@
   }
   config.chart = config.chart || {};
   chartsWrapExport();
+  chartsSmoothTooltip();
   if (chartsIsTouch() && !isGauge && type !== 'pie' && config.xAxis && !Highcharts.isArray(config.xAxis)) {
    config.xAxis.crosshair = Highcharts.merge(config.xAxis.crosshair === true ? {} : (config.xAxis.crosshair || {}), {snap: false});
    config.tooltip = config.tooltip || {};
