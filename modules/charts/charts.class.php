@@ -415,7 +415,7 @@ class charts extends module
             if (isset($c['ui'])) $chart['UI_OPTIONS'] = $this->chartUiStore($c['ui']);
         }
         if (isset($preview['s']) && is_array($preview['s'])) {
-            $types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
+            $types = $this->seriesTypes();
             foreach ($properties as $i => $prop) {
                 if (!isset($preview['s'][$prop['ID']]) || !is_array($preview['s'][$prop['ID']])) continue;
                 $s = $preview['s'][$prop['ID']];
@@ -569,6 +569,8 @@ class charts extends module
                         $value = getGlobal($chart_data[$i]['LINKED_OBJECT'] . '.' . $chart_data[$i]['LINKED_PROPERTY']);
                         $rec['y'] = (float)$value;
                         $rec['name'] = $chart_data[$i]['TITLE'] . ' (' . $value . ' ' . $chart_data[$i]['UNIT'] . ')';
+                        $rec['title'] = $chart_data[$i]['TITLE'];
+                        $rec['unit'] = $chart_data[$i]['UNIT'];
                         $result['HISTORY'][] = $rec;
                     }
                     echo json_encode($result);
@@ -601,10 +603,21 @@ class charts extends module
                             $history_table = 'phistory';
                         }
 
+                        $kind = gr('kind');
                         if ($real_depth == 0) {
                             $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
                             $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
                             $history[] = array((float)str_replace(',', '.', $val));
+                        } elseif (in_array($kind, array('range', 'delta', 'heat', 'states', 'wind', 'scatter'), true)) {
+                            $pair = null;
+                            if (gr('pair') !== '') {
+                                $pair_data = $this->pairSeries($chart, gr('pair'));
+                                if ($pair_data) {
+                                    $pair = $this->historySource($pair_data['LINKED_OBJECT'], $pair_data['LINKED_PROPERTY']);
+                                    if ($pair) $pair['DATA'] = $pair_data;
+                                }
+                            }
+                            $history = $this->kindHistory($kind, $chart_data, $history_table, $pvalue['ID'], $pair, $start_time, $end_time, $group, $diff);
                         } else {
 
                             if ($group != '') {
@@ -851,6 +864,17 @@ class charts extends module
             if ($chart['FIRST_TYPE'] == 'spline_min') {
                 $chart['FIRST_TYPE'] = 'spline';
             }
+            if ($chart['FIRST_TYPE'] == 'step') {
+                $chart['FIRST_TYPE'] = 'line';
+            }
+            if ($chart['FIRST_TYPE'] == 'delta') {
+                $chart['FIRST_TYPE'] = 'column';
+            }
+            // heatmap, xrange, windrose and scatter shape the whole chart, chosen by the first series
+            $chart['SPECIAL'] = '';
+            if ($chart['HISTORY_DEPTH'] > 0 && in_array($chart['FIRST_TYPE'], array('heatmap', 'xrange', 'windrose', 'scatter'), true)) {
+                $chart['SPECIAL'] = $chart['FIRST_TYPE'];
+            }
 
             $prop_name = $properties[0]['LINKED_PROPERTY'];
             $unit = isset($properties[0]['UNIT']) ? $properties[0]['UNIT'] : '';
@@ -873,8 +897,19 @@ class charts extends module
                     $properties[$i]['TYPE'] = 'spline';
                     $properties[$i]['NO_MARKERS'] = 1;
                 }
+                $this->seriesLayout($chart, $properties, $i);
             }
             $properties[count($properties) - 1]['LAST'] = 1;
+            if ($chart['SPECIAL'] != '') {
+                // these charts are not split into group categories
+                $out['GROUP'] = '';
+                $out['GROUP_CATEGORIES'] = '';
+                $chart['MULTIPLE_AXIS'] = 0;
+            }
+            foreach ($properties as $prop) {
+                if ($prop['KIND'] == 'heat') $chart['NEED_HEATMAP'] = 1;
+                if ($prop['KIND'] == 'states') $chart['NEED_XRANGE'] = 1;
+            }
 
             if ($total == 2 && !empty($chart['MULTIPLE_AXIS'])) {
                 $properties[count($properties) - 1]['OPPOSITE'] = 1;
@@ -894,6 +929,9 @@ class charts extends module
                     }
                     $properties[$i]['NUM'] = 0;
                     $properties[$i]['LAST'] = 1;
+                    if ($properties[$i]['SIDX'] !== '') {
+                        $properties[$i]['SIDX'] = '0';
+                    }
                     $properties[$i]['OPPOSITE'] = 0;
                     $new_chart['PROPERTIES'] = array($properties[$i]);
                     $new_chart['UNIQ_ID'] = 'chart_' . rand(0, 99999);
@@ -914,6 +952,368 @@ class charts extends module
             $out['CHARTS'] = $charts;
         }
 
+    }
+
+    // every series type the editor offers
+    function seriesTypes()
+    {
+        return array('spline', 'spline_min', 'line', 'step', 'column', 'delta', 'area', 'area_stack', 'arearange', 'columnrange',
+            'heatmap', 'xrange', 'windrose', 'scatter', 'gauge', 'solidgauge', 'pie', 'bar');
+    }
+
+    // how one series is drawn and which data it asks for
+    function seriesLayout(&$chart, &$properties, $i)
+    {
+        $prop = &$properties[$i];
+        $prop['KIND'] = '';
+        // series index as text: the template compares it with ""
+        $prop['SIDX'] = (string)$i;
+        $prop['PAIR'] = '';
+        $prop['STEP'] = '';
+        $special = isset($chart['SPECIAL']) ? $chart['SPECIAL'] : '';
+        if ($special == 'heatmap' || $special == 'windrose') {
+            // only the first series is drawn; windrose takes speed from the second one
+            $prop['SIDX'] = ($i == 0) ? '0' : '';
+            $prop['KIND'] = ($special == 'heatmap') ? 'heat' : 'wind';
+            if ($special == 'windrose' && $i == 0 && isset($properties[1]['ID'])) {
+                $prop['PAIR'] = $properties[1]['ID'];
+            }
+            return;
+        }
+        if ($special == 'xrange') {
+            $prop['KIND'] = 'states';
+            return;
+        }
+        if ($special == 'scatter') {
+            // the first series gives X values for all others
+            if ($i == 0) {
+                $prop['SIDX'] = '';
+                $chart['SCATTER_X_TITLE'] = $prop['TITLE'];
+                $chart['SCATTER_X_UNIT'] = isset($prop['UNIT']) ? $prop['UNIT'] : '';
+            } else {
+                $prop['SIDX'] = (string)($i - 1);
+                $prop['KIND'] = 'scatter';
+                $prop['PAIR'] = $properties[0]['ID'];
+                if ($i == 1) {
+                    $chart['SCATTER_Y_TITLE'] = $prop['TITLE'];
+                    $chart['SCATTER_Y_UNIT'] = isset($prop['UNIT']) ? $prop['UNIT'] : '';
+                }
+            }
+            return;
+        }
+        if ($prop['TYPE'] == 'step') {
+            $prop['TYPE'] = 'line';
+            $prop['STEP'] = 1;
+        } elseif ($prop['TYPE'] == 'delta') {
+            $prop['TYPE'] = 'column';
+            $prop['KIND'] = 'delta';
+        } elseif ($prop['TYPE'] == 'arearange' || $prop['TYPE'] == 'columnrange') {
+            $prop['KIND'] = 'range';
+        } elseif (in_array($prop['TYPE'], array('heatmap', 'xrange', 'windrose', 'scatter'), true)) {
+            // whole-chart types placed after the first series are drawn as a plain line
+            $prop['TYPE'] = 'spline';
+        }
+    }
+
+    // a second series used by windrose (speed) and scatter (X values)
+    function pairSeries($chart, $pair)
+    {
+        if (isset($chart['ID']) && is_numeric($chart['ID'])) {
+            $rec = SQLSelectOne("SELECT * FROM charts_data WHERE ID='" . (int)$pair . "' AND CHART_ID='" . (int)$chart['ID'] . "'");
+            return isset($rec['ID']) ? $rec : null;
+        }
+        $tmp = explode('.', $pair);
+        if (count($tmp) < 2) return null;
+        return array('TITLE' => $tmp[0] . '.' . $tmp[1], 'UNIT' => '', 'LINKED_OBJECT' => $tmp[0], 'LINKED_PROPERTY' => $tmp[1]);
+    }
+
+    // history table and value id of an object property
+    function historySource($object, $property)
+    {
+        $obj = getObject($object);
+        if (!is_object($obj)) return null;
+        $prop_id = $obj->getPropertyByName($property, $obj->class_id, $obj->id);
+        $pvalue = SQLSelectOne("SELECT ID FROM pvalues WHERE PROPERTY_ID='" . $prop_id . "' AND OBJECT_ID='" . $obj->id . "'");
+        if (!isset($pvalue['ID']) || !$pvalue['ID']) return null;
+        if (defined('SEPARATE_HISTORY_STORAGE') && SEPARATE_HISTORY_STORAGE == 1) {
+            $table = createHistoryTable($pvalue['ID']);
+        } else {
+            $table = 'phistory';
+        }
+        return array('TABLE' => $table, 'VALUE_ID' => $pvalue['ID']);
+    }
+
+    function historyNumber($value)
+    {
+        return (float)preg_replace('/[^\d\.\-]/', '', str_replace(',', '.', (string)$value));
+    }
+
+    // value changes in the period; the value in effect at the start is placed at the start
+    function loadPoints($table, $value_id, $start_time, $end_time)
+    {
+        $points = array();
+        $rec = SQLSelectOne("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED<=('" . date('Y-m-d H:i:s', $start_time) . "') ORDER BY ADDED DESC LIMIT 1");
+        if (isset($rec['UNX'])) {
+            $points[] = array((int)$start_time, $this->historyNumber($rec['VALUE']));
+        }
+        $rows = SQLSelect("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED>('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
+        foreach ($rows as $row) {
+            $points[] = array((int)$row['UNX'], $this->historyNumber($row['VALUE']));
+        }
+        return $points;
+    }
+
+    // equal intervals aligned to local time, the smallest size giving at most $limit of them
+    function bucketIntervals($start_time, $end_time, $diff, $sizes, $limit)
+    {
+        $span = max(1, $end_time - $start_time);
+        $size = end($sizes);
+        foreach ($sizes as $candidate) {
+            if ($span / $candidate <= $limit) {
+                $size = $candidate;
+                break;
+            }
+        }
+        // weeks start on Monday (the epoch was a Thursday)
+        $shift = ($size == 604800) ? 3 * 86400 : 0;
+        $t = floor(($start_time + $diff - $shift) / $size) * $size + $shift - $diff;
+        $intervals = array();
+        while ($t < $end_time) {
+            $intervals[] = array($t, $t + $size);
+            $t += $size;
+        }
+        return $intervals;
+    }
+
+    // min and max, or consumption of a growing counter, per interval
+    function bucketValues($points, $intervals, $mode)
+    {
+        $n = count($points);
+        $j = 0;
+        $carry = null;
+        $out = array();
+        foreach ($intervals as $iv) {
+            while ($j < $n && $points[$j][0] <= $iv[0]) {
+                $carry = $points[$j][1];
+                $j++;
+            }
+            if ($mode == 'range') {
+                $vals = ($carry === null) ? array() : array($carry);
+                while ($j < $n && $points[$j][0] < $iv[1]) {
+                    $vals[] = $points[$j][1];
+                    $carry = $points[$j][1];
+                    $j++;
+                }
+                $out[] = $vals ? array(round(min($vals), 4), round(max($vals), 4)) : null;
+            } else {
+                $prev = $carry;
+                $sum = 0;
+                while ($j < $n && $points[$j][0] < $iv[1]) {
+                    $v = $points[$j][1];
+                    if ($prev !== null) {
+                        $d = $v - $prev;
+                        if ($d < 0 && $v < $prev / 2) {
+                            // the counter was reset
+                            $d = $v;
+                        }
+                        $sum += $d;
+                    }
+                    $prev = $v;
+                    $carry = $v;
+                    $j++;
+                }
+                $out[] = ($prev === null) ? null : round($sum, 4);
+            }
+        }
+        return $out;
+    }
+
+    // value of a step function at each of the given sorted times
+    function valuesAt($points, $times)
+    {
+        $n = count($points);
+        $j = 0;
+        $cur = null;
+        $out = array();
+        foreach ($times as $t) {
+            while ($j < $n && $points[$j][0] <= $t) {
+                $cur = $points[$j][1];
+                $j++;
+            }
+            $out[] = $cur;
+        }
+        return $out;
+    }
+
+    // history prepared for range, consumption, heatmap, state, windrose and scatter series
+    function kindHistory($kind, $chart_data, $table, $value_id, $pair, $start_time, $end_time, $group, $diff)
+    {
+        $end_time = min($end_time, time());
+        if ($group != '' && ($kind == 'range' || $kind == 'delta')) {
+            $periods = $this->getPeriods($start_time, $end_time, $group);
+            if (!$periods) return array();
+            $intervals = array();
+            foreach ($periods as $period) {
+                $intervals[] = array($period['START'], $period['END']);
+            }
+            $points = $this->loadPoints($table, $value_id, $intervals[0][0], $end_time);
+            $values = $this->bucketValues($points, $intervals, $kind);
+            if ($kind == 'delta') {
+                foreach ($values as $i => $v) {
+                    if ($v === null) $values[$i] = 0;
+                }
+            }
+            return $values;
+        }
+        $history = array();
+        if ($kind == 'range' || $kind == 'delta') {
+            if ($kind == 'range') {
+                $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800), 100);
+            } else {
+                $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 3600, 86400, 604800), 60);
+            }
+            $points = $this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time), $end_time);
+            $values = $this->bucketValues($points, $intervals, $kind);
+            foreach ($intervals as $i => $iv) {
+                if ($values[$i] === null) continue;
+                $x = ($iv[0] + $diff) * 1000;
+                $history[] = ($kind == 'range') ? array($x, $values[$i][0], $values[$i][1]) : array($x, $values[$i]);
+            }
+            return $history;
+        }
+        $points = $this->loadPoints($table, $value_id, $start_time, $end_time);
+        if ($kind == 'heat') {
+            // time-weighted hourly averages: x is the middle of the local day, y the hour
+            $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(3600), PHP_INT_MAX);
+            $n = count($points);
+            $j = 0;
+            $cur = null;
+            foreach ($intervals as $iv) {
+                $s = max($iv[0], $start_time);
+                $e = min($iv[1], $end_time);
+                while ($j < $n && $points[$j][0] <= $s) {
+                    $cur = $points[$j][1];
+                    $j++;
+                }
+                $acc = 0;
+                $w = 0;
+                $t = $s;
+                while ($j < $n && $points[$j][0] < $e) {
+                    if ($cur !== null) {
+                        $acc += $cur * ($points[$j][0] - $t);
+                        $w += $points[$j][0] - $t;
+                    }
+                    $t = $points[$j][0];
+                    $cur = $points[$j][1];
+                    $j++;
+                }
+                if ($cur !== null && $e > $t) {
+                    $acc += $cur * ($e - $t);
+                    $w += $e - $t;
+                }
+                if ($w <= 0) continue;
+                $local = $iv[0] + $diff;
+                $day = floor($local / 86400) * 86400;
+                $history[] = array(($day + 43200) * 1000, (int)floor(($local - $day) / 3600), round($acc / $w, 2));
+            }
+            return $history;
+        }
+        if ($kind == 'states') {
+            // periods with a non-zero value: [from, to, value]
+            $cur = null;
+            $from = 0;
+            foreach ($points as $p) {
+                if ($cur !== null && $p[1] == $cur) continue;
+                if ($cur !== null && $cur != 0) {
+                    $history[] = array(($from + $diff) * 1000, ($p[0] + $diff) * 1000, $cur);
+                }
+                $cur = $p[1];
+                $from = $p[0];
+            }
+            if ($cur !== null && $cur != 0 && $end_time > $from) {
+                $history[] = array(($from + $diff) * 1000, ($end_time + $diff) * 1000, $cur);
+            }
+            return $history;
+        }
+        if ($kind == 'wind') {
+            // share of time per direction sector, split into speed classes when a speed series is set
+            $step = max(60, (int)ceil(($end_time - $start_time) / 1500));
+            $times = array();
+            for ($t = $start_time; $t <= $end_time; $t += $step) {
+                $times[] = $t;
+            }
+            $dirs = $this->valuesAt($points, $times);
+            $limits = array();
+            $speeds = array();
+            $unit = '';
+            if ($pair) {
+                $speeds = $this->valuesAt($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $times);
+                $limits = array(1, 3, 5, 8, 11);
+                $unit = isset($pair['DATA']['UNIT']) ? trim($pair['DATA']['UNIT']) : '';
+            }
+            $counts = array_fill(0, count($limits) + 1, array_fill(0, 16, 0));
+            $total = 0;
+            foreach ($times as $k => $t) {
+                if ($dirs[$k] === null) continue;
+                $class = 0;
+                if ($pair) {
+                    if ($speeds[$k] === null) continue;
+                    while ($class < count($limits) && $speeds[$k] >= $limits[$class]) {
+                        $class++;
+                    }
+                }
+                $dir = fmod(fmod($dirs[$k], 360) + 360, 360);
+                $counts[$class][((int)floor(($dir + 11.25) / 22.5)) % 16]++;
+                $total++;
+            }
+            if (!$total) return array();
+            foreach ($counts as $class => $row) {
+                if ($pair) {
+                    if ($class == 0) {
+                        $label = '< ' . $limits[0];
+                    } elseif ($class == count($limits)) {
+                        $label = '≥ ' . $limits[$class - 1];
+                    } else {
+                        $label = $limits[$class - 1] . '–' . $limits[$class];
+                    }
+                    $label .= ($unit != '') ? ' ' . $unit : '';
+                } else {
+                    $label = $chart_data['TITLE'];
+                }
+                $line = array($label);
+                foreach ($row as $count) {
+                    $line[] = round($count * 100 / $total, 2);
+                }
+                $history[] = $line;
+            }
+            return $history;
+        }
+        if ($kind == 'scatter') {
+            // pairs (X, this value) at every moment either of them changed
+            if (!$pair) return array();
+            $xpoints = $this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time);
+            $times = array();
+            foreach ($points as $p) $times[$p[0]] = 1;
+            foreach ($xpoints as $p) $times[$p[0]] = 1;
+            $times = array_keys($times);
+            sort($times);
+            $xs = $this->valuesAt($xpoints, $times);
+            $ys = $this->valuesAt($points, $times);
+            foreach ($times as $k => $t) {
+                if ($xs[$k] === null || $ys[$k] === null) continue;
+                $history[] = array($xs[$k], $ys[$k]);
+            }
+            $count = count($history);
+            if ($count > 2000) {
+                $sample = array();
+                for ($k = 0; $k < 2000; $k++) {
+                    $sample[] = $history[(int)floor($k * $count / 2000)];
+                }
+                $history = $sample;
+            }
+            return $history;
+        }
+        return $history;
     }
 
     function getPeriods($start_time, $end_time, $group)
@@ -1012,7 +1412,7 @@ class charts extends module
         if (!is_array($data) || !isset($data['CHARTS']) || !is_array($data['CHARTS'])) {
             return 0;
         }
-        $series_types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
+        $series_types = $this->seriesTypes();
         $themes = $this->getThemes();
         $this->ensureUiColumn();
         $total = 0;

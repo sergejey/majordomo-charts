@@ -32,6 +32,18 @@
   document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/export-data.js"><\/script>');
  }
 [#endif UI_EXPORT#]
+[#if NEED_HEATMAP="1"#]
+ if (!window.HighchartsHeatmapIsLoaded) {
+  window.HighchartsHeatmapIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/heatmap.js"><\/script>');
+ }
+[#endif NEED_HEATMAP#]
+[#if NEED_XRANGE="1"#]
+ if (!window.HighchartsXrangeIsLoaded) {
+  window.HighchartsXrangeIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/xrange.js"><\/script>');
+ }
+[#endif NEED_XRANGE#]
  // true when the loaded Highcharts theme has a dark chart background
  function chartsColorIsDark(color) {
   if (color && color.stops) color = color.stops[0][1];
@@ -171,8 +183,35 @@
   flush();
   return out;
  }
- function chartsSetHistory(series, data) {
+ function chartsSetHistory(series, data, kind, idx) {
+  if (!series) return;
   var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
+  if (kind === 'states') {
+   // [from, to, value] runs become bars on row idx
+   series.setData(data.map(function (p) {
+    return {x: p[0], x2: p[1], y: idx, v: p[2]};
+   }));
+   return;
+  }
+  if (kind === 'wind') {
+   // one stacked series per speed class: [label, share per sector...]
+   data.forEach(function (row, n) {
+    var values = row.slice(1);
+    if (chart.series[n]) {
+     if (chart.series[n].name !== row[0]) chart.series[n].update({name: row[0]}, false);
+     chart.series[n].setData(values, false);
+    } else {
+     chart.addSeries({name: row[0], data: values}, false);
+    }
+   });
+   while (chart.series.length > data.length) chart.series[chart.series.length - 1].remove(false);
+   chart.redraw();
+   return;
+  }
+  if (kind) {
+   series.setData(data);
+   return;
+  }
   var shown = chartsDecimate(data, chart.plotWidth, axis.userMin, axis.userMax);
   series.chartsFull = (shown !== data) ? data : null;
   series.chartsWindow = axis.userMin + ':' + axis.userMax;
@@ -438,7 +477,8 @@
    }
   }
   (config.series || []).forEach(function (s, i) {
-   var su = sus[i] || {};
+   var su = sus[(typeof s.chartsNum === 'number') ? s.chartsNum : i] || {};
+   delete s.chartsNum;
    var axis = isGauge ? yAxes[i] : yAxes[(typeof s.yAxis === 'number') ? s.yAxis : 0];
    var color = su.color || (Highcharts.getOptions().colors || [])[i % 10];
    if (su.color) {
@@ -461,7 +501,28 @@
      s.dataLabels.format = s.dataLabels.format ? s.dataLabels.format.replace('{y}', fmt) : fmt;
     }
    }
-   if (su.gradient && (s.type === 'area' || s.type === 'areaspline') && color) {
+   if (type === 'heatmap') {
+    // value settings of a heatmap belong to its colour scale
+    var ca = config.colorAxis = config.colorAxis || {};
+    if (su.color) {
+     delete ca.stops;
+     ca.minColor = Highcharts.color(su.color).setOpacity(0.08).get('rgba');
+     ca.maxColor = su.color;
+    }
+    if (su.min !== '' && su.min !== undefined) ca.min = su.min;
+    if (su.max !== '' && su.max !== undefined) ca.max = su.max;
+    if (su.zones && su.zones.length) {
+     delete ca.stops;
+     ca.dataClasses = su.zones.map(function (z) {
+      var dc = {color: z.color};
+      if (z.from !== '') dc.from = z.from;
+      if (z.to !== '') dc.to = z.to;
+      return dc;
+     });
+    }
+    return;
+   }
+   if (su.gradient && (s.type === 'area' || s.type === 'areaspline' || s.type === 'arearange') && color) {
     var c = Highcharts.color(color);
     s.fillColor = {
      linearGradient: {x1: 0, y1: 0, x2: 0, y2: 1},
@@ -618,8 +679,8 @@
 var chartUpdateTimer[#UNIQ_ID#];
 function requestData[#UNIQ_ID#]() {
  //alert('load data!');
- [#begin PROPERTIES#]
-    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#]';
+ [#begin PROPERTIES#][#if SIDX!=""#]
+    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR#][#endif#]';
     $.ajax({
         url: url,
         success: function(data) {
@@ -627,13 +688,13 @@ function requestData[#UNIQ_ID#]() {
          if (obj.RESULT=='OK') {
           var history_count=obj.HISTORY.length;
           if (history_count>0) {
-           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#NUM#]], obj.HISTORY);
+           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#SIDX#]], obj.HISTORY, '[#KIND#]', [#SIDX#]);
           }
          }
         },
         cache: false
     });
- [#end PROPERTIES#]
+ [#endif SIDX#][#end PROPERTIES#]
  chartUpdateTimer[#UNIQ_ID#]=setTimeout('requestData[#UNIQ_ID#]();', <#INTERVAL#>*1000);
  return false;
 }
@@ -648,6 +709,12 @@ function requestMultiData[#UNIQ_ID#]() {
             if (obj.RESULT=='OK') {
                 var history_count=obj.HISTORY.length;
                 if (history_count>0) {
+                    if (chart[#UNIQ_ID#].options.chart.type === 'bar') {
+                        // bars are named by series title, the value goes to the label
+                        obj.HISTORY = obj.HISTORY.map(function (p) {
+                            return {name: p.title, y: p.y, unit: p.unit};
+                        });
+                    }
                     chart[#UNIQ_ID#].series[0].setData(obj.HISTORY);
                 }
             }
@@ -665,7 +732,11 @@ $(function () {
     window.chartsDialMode = chartUi[#UNIQ_ID#].dial || '';
 
     [#if HISTORY_DEPTH!="0"#]
+     [#if SPECIAL=""#]
      [#inc charts_history_js.html#]
+     [#else SPECIAL#]
+     [#inc charts_special_js.html#]
+     [#endif SPECIAL#]
     [#else HISTORY_DEPTH#]
      [#inc charts_realtime_js.html#]
     [#endif HISTORY_DEPTH#]

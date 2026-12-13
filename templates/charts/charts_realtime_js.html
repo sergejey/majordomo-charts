@@ -280,3 +280,64 @@ data: []
 ]
 }
 [#endif FIRST_TYPE#]
+
+[#if FIRST_TYPE="bar"#]
+config[#UNIQ_ID#] = {
+
+chart: {
+type: 'bar',
+renderTo: 'container_[#UNIQ_ID#]',
+events: {
+load: requestMultiData[#UNIQ_ID#]
+}
+},
+
+accessibility: {
+enabled: false
+},
+
+title: {
+text: '[#TITLE#]'
+},
+[#if SUBTITLE!=""#]
+subtitle: {
+text: '<#SUBTITLE#>'
+},
+[#endif#]
+
+xAxis: {
+type: 'category'
+},
+
+yAxis: {
+title: {
+text: ''
+}
+},
+
+legend: {
+enabled: false
+},
+
+tooltip: {
+headerFormat: '',
+pointFormat: '{point.name}: <b>{point.y} {point.unit}</b>'
+},
+
+plotOptions: {
+bar: {
+colorByPoint: true,
+dataLabels: {
+enabled: true,
+format: '{point.y} {point.unit}'
+}
+}
+},
+series: [
+{
+name: '[#TITLE#]',
+data: []
+}
+]
+}
+[#endif FIRST_TYPE#]

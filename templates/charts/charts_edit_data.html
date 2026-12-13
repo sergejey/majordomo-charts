@@ -164,13 +164,23 @@
     [#if "<#HISTORY_DEPTH#>"!="0"#]
     <option value="spline">Spline
     <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
+    <option value="line"[#if TYPE="line"#] selected[#endif#]><#LANG_CHARTS_TYPE_LINE#>
+    <option value="step"[#if TYPE="step"#] selected[#endif#]><#LANG_CHARTS_TYPE_STEP#>
     <option value="column"[#if TYPE="column"#] selected[#endif#]>Column
+    <option value="delta"[#if TYPE="delta"#] selected[#endif#]><#LANG_CHARTS_TYPE_DELTA#>
     <option value="area"[#if TYPE="area"#] selected[#endif#]>Area
     <option value="area_stack"[#if TYPE="area_stack"#] selected[#endif#]>Area (Stacking)
+    <option value="arearange"[#if TYPE="arearange"#] selected[#endif#]><#LANG_CHARTS_TYPE_AREARANGE#>
+    <option value="columnrange"[#if TYPE="columnrange"#] selected[#endif#]><#LANG_CHARTS_TYPE_COLUMNRANGE#>
+    <option value="heatmap"[#if TYPE="heatmap"#] selected[#endif#]><#LANG_CHARTS_TYPE_HEATMAP#>
+    <option value="xrange"[#if TYPE="xrange"#] selected[#endif#]><#LANG_CHARTS_TYPE_XRANGE#>
+    <option value="windrose"[#if TYPE="windrose"#] selected[#endif#]><#LANG_CHARTS_TYPE_WINDROSE#>
+    <option value="scatter"[#if TYPE="scatter"#] selected[#endif#]><#LANG_CHARTS_TYPE_SCATTER#>
 	[#else#]
 	<option value="gauge">Gauge
 	<option value="solidgauge"[#if TYPE="solidgauge"#] selected[#endif#]>Solid Gauge
     <option value="pie"[#if TYPE="pie"#] selected[#endif#]>Pie
+    <option value="bar"[#if TYPE="bar"#] selected[#endif#]><#LANG_CHARTS_TYPE_BAR#>
 	[#endif#]
    </select>
    </td>
@@ -191,23 +201,26 @@
  </tr>
 </table>
 </div>
+[#if "<#HISTORY_DEPTH#>"!="0"#]
+<p class="help-block"><small><#LANG_CHARTS_TYPE_HINT#></small></p>
+[#endif#]
 [#begin PROPERTIES#]
 <div id="settings_row[#ID#]" class="panel panel-default charts-series-panel" data-series="[#ID#]" style="display:none">
  <div class="panel-heading"><i class="glyphicon glyphicon-cog"></i> [#TITLE#]</div>
  <div class="panel-body charts-ui">
    <div class="charts-ui-grid">
-    <div data-types="spline spline_min column area area_stack solidgauge">
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange scatter solidgauge">
      <label><#LANG_COLOR#></label>
      <div class="charts-ui-color">
       <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#]></label>
       <input type="color" class="form-control" name="ui_color[#ID#]" value="[#UI_COLOR#]" onInput="this.form.elements['ui_color_on[#ID#]'].checked=true;">
      </div>
     </div>
-    <div data-types="spline spline_min area area_stack">
+    <div data-types="spline spline_min line step area area_stack arearange">
      <label><#LANG_CHARTS_LINE_WIDTH#></label>
      <input type="number" min="0" max="10" class="form-control" name="ui_width[#ID#]" value="[#UI_WIDTH#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-    <div data-types="spline area area_stack">
+    <div data-types="spline line step area area_stack arearange">
      <label><#LANG_CHARTS_MARKERS#></label>
      <select class="form-control" name="ui_markers[#ID#]">
       <option value=""><#LANG_DEFAULT#>
@@ -215,24 +228,24 @@
       <option value="off"[#if UI_MARKERS="off"#] selected[#endif#]><#LANG_OFF#>
      </select>
     </div>
-    <div data-types="spline spline_min column area area_stack gauge solidgauge pie">
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter gauge solidgauge pie">
      <label><#LANG_CHARTS_DECIMALS#></label>
      <input type="number" min="0" max="6" class="form-control" name="ui_decimals[#ID#]" value="[#UI_DECIMALS#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-    <div data-types="spline spline_min column area area_stack gauge solidgauge">
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter gauge solidgauge">
      <label><#LANG_MIN_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_min[#ID#]" value="[#UI_MIN#]">
     </div>
-    <div data-types="spline spline_min column area area_stack gauge solidgauge">
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter gauge solidgauge">
      <label><#LANG_MAX_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_max[#ID#]" value="[#UI_MAX#]">
     </div>
-    <div class="charts-ui-wide" data-types="area area_stack solidgauge">
+    <div class="charts-ui-wide" data-types="area area_stack arearange solidgauge">
      <label><#LANG_CHARTS_GRADIENT#></label>
      <label class="charts-ui-inline"><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <small><#LANG_CHARTS_GRADIENT_HINT#></small></label>
     </div>
    </div>
-   <div data-types="spline spline_min column area area_stack gauge solidgauge">
+   <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter gauge solidgauge">
    <label><#LANG_CHARTS_ZONES#></label>
    [#begin ZONES#]
    <div class="charts-ui-zone">

@@ -113,9 +113,12 @@ series: [
   {
    name: '[#TITLE#]',
    type: '[#TYPE#]',
+   chartsNum: [#NUM#],
    tooltip: {
    valueSuffix: ' [#UNIT#]',
+   [#if KIND="range"#]pointFormat: '<span style="color:{series.color}">{point.low} – {point.high}</span>',[#endif#]
   },
+  [#if STEP="1"#]step: 'left',[#endif#]
   [#if NO_MARKERS="1"#]
    marker: {
     enabled: false

@@ -1,0 +1,270 @@
+<!--# whole-chart types chosen by the first series: heatmap, xrange, windrose, scatter #-->
+[#if SPECIAL="heatmap"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'heatmap',
+  renderTo: 'container_[#UNIQ_ID#]',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE#]'
+ },
+ [#endif#]
+ xAxis: {
+  type: 'datetime',
+  labels: {
+   format: '{value:%e.%m}'
+  },
+  minPadding: 0,
+  maxPadding: 0
+ },
+ yAxis: {
+  title: {
+   text: ''
+  },
+  min: 0,
+  max: 23,
+  reversed: true,
+  startOnTick: false,
+  endOnTick: false,
+  tickPositions: [0, 6, 12, 18, 23],
+  labels: {
+   format: '{value}:00'
+  }
+ },
+ colorAxis: {
+  stops: [
+   [0, '#3060cf'],
+   [0.5, '#fffbbc'],
+   [1, '#c4463a']
+  ]
+ },
+ legend: {
+  align: 'right',
+  layout: 'vertical',
+  verticalAlign: 'middle'
+ },
+ tooltip: {
+  headerFormat: '',
+  pointFormat: '{point.x:%e.%m}, {point.y}:00 <b>{point.value}</b>'
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#]
+  {
+   name: '[#TITLE#]',
+   type: 'heatmap',
+   chartsNum: [#NUM#],
+   colsize: 24 * 3600 * 1000,
+   borderWidth: 0,
+   tooltip: {
+    valueSuffix: ' [#UNIT#]'
+   },
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="xrange"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'xrange',
+  renderTo: 'container_[#UNIQ_ID#]',
+  zoomType: 'x',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE#]'
+ },
+ [#endif#]
+ xAxis: {
+  type: 'datetime'
+ },
+ yAxis: {
+  title: {
+   text: ''
+  },
+  reversed: true,
+  categories: [[#begin PROPERTIES#]'[#TITLE#]'[#if LAST!="1"#], [#endif#][#end PROPERTIES#]]
+ },
+ legend: {
+  enabled: false
+ },
+ tooltip: {
+  xDateFormat: '%e.%m %H:%M'
+ },
+ plotOptions: {
+  xrange: {
+   borderRadius: 3,
+   grouping: false
+  }
+ },
+ series: [
+ [#begin PROPERTIES#]
+  {
+   name: '[#TITLE#]',
+   type: 'xrange',
+   chartsNum: [#NUM#],
+   pointWidth: 18,
+   tooltip: {
+    pointFormat: '<span style="color:{point.color}">●</span> {series.name}: <b>{point.v} [#UNIT#]</b><br/>'
+   },
+   data: []
+  }[#if LAST!="1"#], [#endif#]
+ [#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="windrose"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  polar: true,
+  type: 'column',
+  renderTo: 'container_[#UNIQ_ID#]',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE#]'
+ },
+ [#endif#]
+ pane: {
+  size: '80%'
+ },
+ legend: {
+  align: 'right',
+  verticalAlign: 'top',
+  layout: 'vertical'
+ },
+ xAxis: {
+  tickmarkPlacement: 'on',
+  categories: '<#LANG_CHARTS_COMPASS#>'.split(',')
+ },
+ yAxis: {
+  min: 0,
+  endOnTick: false,
+  showLastLabel: true,
+  reversedStacks: false,
+  title: {
+   text: ''
+  },
+  labels: {
+   format: '{value}%'
+  }
+ },
+ tooltip: {
+  valueSuffix: '%',
+  valueDecimals: 1
+ },
+ plotOptions: {
+  series: {
+   stacking: 'normal',
+   shadow: false,
+   groupPadding: 0,
+   pointPlacement: 'on'
+  }
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#]
+  {
+   name: '[#TITLE#]',
+   chartsNum: -1,
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="scatter"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'scatter',
+  renderTo: 'container_[#UNIQ_ID#]',
+  zoomType: 'xy',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE#]'
+ },
+ [#endif#]
+ xAxis: {
+  title: {
+   text: '[#SCATTER_X_TITLE#]'
+  },
+  labels: {
+   format: '{value} [#SCATTER_X_UNIT#]'
+  },
+  gridLineWidth: 1
+ },
+ yAxis: {
+  title: {
+   text: '[#SCATTER_Y_TITLE#]'
+  },
+  labels: {
+   format: '{value} [#SCATTER_Y_UNIT#]'
+  }
+ },
+ tooltip: {
+  headerFormat: '<b>{series.name}</b><br/>',
+  pointFormat: '{point.x} [#SCATTER_X_UNIT#] : {point.y}'
+ },
+ plotOptions: {
+  scatter: {
+   marker: {
+    radius: 3
+   }
+  }
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#][#if SIDX!="0"#],[#endif#]
+  {
+   name: '[#TITLE#]',
+   type: 'scatter',
+   chartsNum: [#NUM#],
+   tooltip: {
+    valueSuffix: ' [#UNIT#]'
+   },
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
