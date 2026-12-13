@@ -32,7 +32,10 @@ pane: {
  background: [{
   backgroundColor: {
    linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-   stops: [
+   stops: chartsThemeIsDark() ? [
+    [0, '#666'],
+    [1, '#222']
+   ] : [
     [0, '#FFF'],
     [1, '#333']
    ]
@@ -43,7 +46,10 @@ pane: {
   {
    backgroundColor: {
    linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-   stops: [
+   stops: chartsThemeIsDark() ? [
+    [0, '#222'],
+    [1, '#666']
+   ] : [
     [0, '#333'],
     [1, '#FFF']
    ]
@@ -51,17 +57,26 @@ pane: {
    borderWidth: 1,
    outerRadius: '107%'
   },
-  {
+  chartsThemeIsDark() ? {
+   backgroundColor: '#2f2f31'
+  } : {
    // default background
   },
   {
-   backgroundColor: '#DDD',
+   backgroundColor: chartsThemeIsDark() ? '#555' : '#DDD',
    borderWidth: 0,
    outerRadius: '105%',
    innerRadius: '103%'
   }
   ]
  },
+
+plotOptions: chartsThemeIsDark() ? {
+ gauge: {
+  dial: { backgroundColor: '#E0E0E3', borderColor: '#E0E0E3' },
+  pivot: { backgroundColor: '#E0E0E3', borderColor: '#E0E0E3' }
+ }
+} : {},
 
 yAxis: [
 [#begin PROPERTIES#]
@@ -146,7 +161,7 @@ size: '100%',
 startAngle: -90,
 endAngle: 90,
 background: {
-backgroundColor: (Highcharts.theme && Highcharts.theme.background2) || '#EEE',
+backgroundColor: (Highcharts.theme && Highcharts.theme.background2) || (chartsThemeIsDark() ? '#505053' : '#EEE'),
 innerRadius: '60%',
 outerRadius: '100%',
 shape: 'arc'
@@ -193,7 +208,7 @@ name: '[#TITLE#]',
 type: '[#TYPE#]',
 dataLabels: {
 format: '<div style="text-align:center"><span style="font-size:25px;color:' +
-                    ((Highcharts.theme && Highcharts.theme.contrastTextColor) || 'black') + '">{y}</span><br/>' +
+                    ((Highcharts.theme && Highcharts.theme.contrastTextColor) || (chartsThemeIsDark() ? '#E0E0E3' : 'black')) + '">{y}</span><br/>' +
     '<span style="font-size:12px;color:silver">[#UNIT#]</span></div>',
 
 },

@@ -24,6 +24,14 @@
   document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/themes/[#THEME#].js"><\/script>');
 [#endif THEME#]
  }
+ // true when the loaded Highcharts theme has a dark chart background
+ function chartsThemeIsDark() {
+  var bg = Highcharts.getOptions().chart.backgroundColor;
+  if (bg && bg.stops) bg = bg.stops[0][1];
+  if (typeof bg !== 'string') return false;
+  var c = Highcharts.color(bg).rgba;
+  return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 128;
+ }
 </script>
 <style>
     .highcharts-background {

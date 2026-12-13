@@ -137,6 +137,9 @@
    if ($f=='.' || $f=='..') {
     continue;
    }
-   $f=str_replace('.js', '', $f);
+   if (!preg_match('/^(.+)\.js$/', $f, $m) || substr($m[1], -4) == '.src') {
+    continue;
+   }
+   $f=$m[1];
    $out['THEMES'][]=array('TITLE'=>$f);
   }
