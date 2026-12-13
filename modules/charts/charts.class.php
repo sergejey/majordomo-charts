@@ -1167,9 +1167,30 @@ class charts extends module
         return $t + (int)date('Z', $t) - $diff;
     }
 
+    // the current property value closes the history, as for plain lines: it may not be in the history yet
+    function withCurrent($points, $data, $end_time, $live)
+    {
+        if (!$live || !isset($data['LINKED_OBJECT']) || $data['LINKED_OBJECT'] == '' || $data['LINKED_PROPERTY'] == '') {
+            return $points;
+        }
+        $value = getGlobal($data['LINKED_OBJECT'] . '.' . $data['LINKED_PROPERTY']);
+        if ($value === '' || $value === null) {
+            return $points;
+        }
+        $n = count($points);
+        if ($n && $points[$n - 1][0] >= $end_time) {
+            $points[$n - 1][1] = $this->historyNumber($value);
+        } else {
+            $points[] = array((int)$end_time, $this->historyNumber($value));
+        }
+        return $points;
+    }
+
     // history prepared for range, consumption, heatmap, state, windrose and scatter series
     function kindHistory($kind, $chart_data, $table, $value_id, $pair, $start_time, $end_time, $group, $diff)
     {
+        // the period reaches the present moment, so the current value applies
+        $live = ($end_time >= time() - 60);
         $end_time = min($end_time, time());
         if ($group != '' && ($kind == 'range' || $kind == 'delta')) {
             $periods = $this->getPeriods($start_time, $end_time, $group);
@@ -1180,7 +1201,7 @@ class charts extends module
             }
             $end_time = $this->sessionTime($end_time, $diff);
             // one second earlier so a change right at the first border is counted
-            $points = $this->loadPoints($table, $value_id, $intervals[0][0] - 1, $end_time);
+            $points = $this->withCurrent($this->loadPoints($table, $value_id, $intervals[0][0] - 1, $end_time), $chart_data, $end_time, $live);
             $values = $this->bucketValues($points, $intervals, $kind);
             if ($kind == 'delta') {
                 foreach ($values as $i => $v) {
@@ -1198,7 +1219,7 @@ class charts extends module
             } else {
                 $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 3600, 86400, 604800), 60);
             }
-            $points = $this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time) - 1, $end_time);
+            $points = $this->withCurrent($this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time) - 1, $end_time), $chart_data, $end_time, $live);
             $values = $this->bucketValues($points, $intervals, $kind);
             foreach ($intervals as $i => $iv) {
                 if ($values[$i] === null) continue;
@@ -1207,7 +1228,7 @@ class charts extends module
             }
             return $history;
         }
-        $points = $this->loadPoints($table, $value_id, $start_time, $end_time);
+        $points = $this->withCurrent($this->loadPoints($table, $value_id, $start_time, $end_time), $chart_data, $end_time, $live);
         if ($kind == 'heat') {
             // time-weighted hourly averages: x is the middle of the local day, y the hour
             $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(3600), PHP_INT_MAX);
@@ -1285,7 +1306,7 @@ class charts extends module
             $speeds = array();
             $unit = '';
             if ($pair) {
-                $speeds = $this->valuesAt($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $times);
+                $speeds = $this->valuesAt($this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live), $times);
                 $limits = array(1, 3, 5, 8, 11);
                 $unit = isset($pair['DATA']['UNIT']) ? trim($pair['DATA']['UNIT']) : '';
             }
@@ -1329,7 +1350,7 @@ class charts extends module
         if ($kind == 'scatter') {
             // pairs (X, this value) at every moment either of them changed
             if (!$pair) return array();
-            $xpoints = $this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time);
+            $xpoints = $this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live);
             $times = array();
             foreach ($points as $p) $times[$p[0]] = 1;
             foreach ($xpoints as $p) $times[$p[0]] = 1;
@@ -1337,9 +1358,16 @@ class charts extends module
             sort($times);
             $xs = $this->valuesAt($xpoints, $times);
             $ys = $this->valuesAt($points, $times);
+            $index = array();
             foreach ($times as $k => $t) {
                 if ($xs[$k] === null || $ys[$k] === null) continue;
-                $history[] = array($xs[$k], $ys[$k]);
+                $key = $xs[$k] . '|' . $ys[$k];
+                if (isset($index[$key])) {
+                    $history[$index[$key]][2]++;
+                } else {
+                    $index[$key] = count($history);
+                    $history[] = array($xs[$k], $ys[$k], 1);
+                }
             }
             $count = count($history);
             if ($count > 2000) {

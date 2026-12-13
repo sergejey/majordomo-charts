@@ -143,6 +143,9 @@ config[#UNIQ_ID#] = {
   xDateFormat: '%e.%m %H:%M'
  },
  plotOptions: {
+  series: {
+   turboThreshold: 0
+  },
   xrange: {
    borderRadius: 3,
    grouping: false,
@@ -291,9 +294,15 @@ config[#UNIQ_ID#] = {
  },
  tooltip: {
   headerFormat: '<b>{series.name}</b><br/>',
-  pointFormat: '{point.x} [#SCATTER_X_UNIT#] : {point.y}'
+  pointFormatter: function () {
+   var y = Highcharts.numberFormat(this.y, -1) + (this.series.tooltipOptions.valueSuffix || '');
+   return Highcharts.numberFormat(this.x, -1) + ' [#SCATTER_X_UNIT#] : <b>' + y + '</b>' + (this.count > 1 ? ' \u00D7' + this.count : '');
+  }
  },
  plotOptions: {
+  series: {
+   turboThreshold: 0
+  },
   scatter: {
    marker: {
     radius: 3

@@ -227,6 +227,14 @@
    chart.redraw();
    return;
   }
+  if (kind === 'scatter') {
+   // [x, y, count]: a pair seen more often gets a bigger dot
+   series.setData(data.map(function (p) {
+    var count = p[2] || 1;
+    return {x: p[0], y: p[1], count: count, marker: {radius: Math.min(10, 3 + 1.5 * Math.log(count) / Math.LN2)}};
+   }));
+   return;
+  }
   if (kind) {
    series.setData(data);
    return;
