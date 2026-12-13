@@ -1048,15 +1048,16 @@ class charts extends module
         return (float)preg_replace('/[^\d\.\-]/', '', str_replace(',', '.', (string)$value));
     }
 
-    // value changes in the period; the value in effect at the start is placed at the start
+    // value changes in the period; the value in effect at the start is placed at the start.
+    // Bounds use FROM_UNIXTIME so they share the session clock with UNIX_TIMESTAMP(ADDED).
     function loadPoints($table, $value_id, $start_time, $end_time)
     {
         $points = array();
-        $rec = SQLSelectOne("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED<=('" . date('Y-m-d H:i:s', $start_time) . "') ORDER BY ADDED DESC LIMIT 1");
+        $rec = SQLSelectOne("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED<=FROM_UNIXTIME(" . (int)$start_time . ") ORDER BY ADDED DESC LIMIT 1");
         if (isset($rec['UNX'])) {
             $points[] = array((int)$start_time, $this->historyNumber($rec['VALUE']));
         }
-        $rows = SQLSelect("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED>('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
+        $rows = SQLSelect("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED>FROM_UNIXTIME(" . (int)$start_time . ") AND ADDED<=FROM_UNIXTIME(" . (int)$end_time . ") ORDER BY ADDED");
         foreach ($rows as $row) {
             $points[] = array((int)$row['UNX'], $this->historyNumber($row['VALUE']));
         }
@@ -1093,7 +1094,8 @@ class charts extends module
         $carry = null;
         $out = array();
         foreach ($intervals as $iv) {
-            while ($j < $n && $points[$j][0] <= $iv[0]) {
+            // for consumption a change exactly on the border is counted in the interval it opens
+            while ($j < $n && ($points[$j][0] < $iv[0] || ($mode == 'range' && $points[$j][0] == $iv[0]))) {
                 $carry = $points[$j][1];
                 $j++;
             }
@@ -1145,6 +1147,13 @@ class charts extends module
         return $out;
     }
 
+    // UNIX_TIMESTAMP(ADDED) uses the session time zone, a fixed offset ($diff) set by the core,
+    // while ADDED holds local time. A real moment is moved to that clock through its local time.
+    function sessionTime($t, $diff)
+    {
+        return $t + (int)date('Z', $t) - $diff;
+    }
+
     // history prepared for range, consumption, heatmap, state, windrose and scatter series
     function kindHistory($kind, $chart_data, $table, $value_id, $pair, $start_time, $end_time, $group, $diff)
     {
@@ -1154,9 +1163,11 @@ class charts extends module
             if (!$periods) return array();
             $intervals = array();
             foreach ($periods as $period) {
-                $intervals[] = array($period['START'], $period['END']);
+                $intervals[] = array($this->sessionTime($period['START'], $diff), $this->sessionTime($period['END'], $diff));
             }
-            $points = $this->loadPoints($table, $value_id, $intervals[0][0], $end_time);
+            $end_time = $this->sessionTime($end_time, $diff);
+            // one second earlier so a change right at the first border is counted
+            $points = $this->loadPoints($table, $value_id, $intervals[0][0] - 1, $end_time);
             $values = $this->bucketValues($points, $intervals, $kind);
             if ($kind == 'delta') {
                 foreach ($values as $i => $v) {
@@ -1165,6 +1176,8 @@ class charts extends module
             }
             return $values;
         }
+        $start_time = $this->sessionTime($start_time, $diff);
+        $end_time = $this->sessionTime($end_time, $diff);
         $history = array();
         if ($kind == 'range' || $kind == 'delta') {
             if ($kind == 'range') {
@@ -1172,7 +1185,7 @@ class charts extends module
             } else {
                 $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 3600, 86400, 604800), 60);
             }
-            $points = $this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time), $end_time);
+            $points = $this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time) - 1, $end_time);
             $values = $this->bucketValues($points, $intervals, $kind);
             foreach ($intervals as $i => $iv) {
                 if ($values[$i] === null) continue;
@@ -1213,6 +1226,11 @@ class charts extends module
                 }
                 if ($w <= 0) continue;
                 $local = $iv[0] + $diff;
+                $wall = gmdate('Y-m-d H:i:s', $local);
+                if (date('Y-m-d H:i:s', strtotime($wall)) != $wall) {
+                    // this local hour was skipped by a daylight saving change
+                    continue;
+                }
                 $day = floor($local / 86400) * 86400;
                 $history[] = array(($day + 43200) * 1000, (int)floor(($local - $day) / 3600), round($acc / $w, 2));
             }
@@ -1344,9 +1362,13 @@ class charts extends module
             if ($group == 'month') {
                 $rec['END'] = strtotime(date('Y-m-t 23:59:59', $start_tm));
                 $rec['START'] = strtotime(date('Y-m-01 00:00:00', $start_tm));
-            } else {
+            } elseif ($group == 'hour') {
                 $rec['START'] = $start_tm;
                 $rec['END'] = $start_tm + $period;
+            } else {
+                // a calendar day: 23 or 25 hours when clocks change
+                $rec['START'] = $start_tm;
+                $rec['END'] = strtotime('+1 day', $start_tm);
             }
             $rec['START_TEXT'] = date('Y-m-d H:i:s', $rec['START']);
             $rec['END_TEXT'] = date('Y-m-d H:i:s', $rec['END']);
@@ -1363,7 +1385,11 @@ class charts extends module
 
 
             $periods[] = $rec;
-            $start_tm += $period;
+            if ($group == 'month' || $group == 'hour') {
+                $start_tm += $period;
+            } else {
+                $start_tm = $rec['END'];
+            }
             if ($group == 'month' && date('m', $start_tm) == $old_month) {
                 $start_tm += $period;
             }
