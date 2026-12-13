@@ -37,6 +37,9 @@ $dictionary = array(
 	'CHARTS_FROM'          => 'from',
 	'CHARTS_TO'            => 'to',
 	'CHARTS_RAW'           => 'Extra (yAxis JS)',
+	'CHARTS_UNSAVED'         => 'not saved',
+	'CHARTS_UPDATING'        => 'updating…',
+	'CHARTS_UNSAVED_LEAVE'   => 'Changes are not saved. Leave without saving?',
 );
 
 foreach ($dictionary as $key => $value) {

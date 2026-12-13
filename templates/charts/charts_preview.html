@@ -1,18 +1,115 @@
-<div class="panel panel-default" style="margin-top:10px">
- <div class="panel-heading"><#LANG_PREVIEW#></div>
- <div class="panel-body" style="padding:5px">
-  <iframe id="chartsPreviewFrame" src="<#ROOTHTML#>module/charts.html?id=<#ID#>&edit_save=1&height=[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]" style="width:100%;border:0;height:[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]px"></iframe>
-  <p class="help-block" style="margin:5px"><small><#LANG_CHARTS_PREVIEW_NOTE#></small></p>
+<style>
+ .charts-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  background: #fff;
+  border-top: 1px solid #ccc;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, .2);
+ }
+ @media (min-width: 992px) {
+  .charts-dock {
+   left: auto;
+   right: 15px;
+   width: 560px;
+   border: 1px solid #ccc;
+   border-bottom: 0;
+   border-radius: 4px 4px 0 0;
+  }
+ }
+ .charts-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: bold;
+ }
+ .charts-dock-head .label {
+  font-weight: normal;
+ }
+ .charts-dock-toggle {
+  margin-left: auto;
+ }
+ .charts-dock-body {
+  position: relative;
+  max-height: 45vh;
+  overflow: auto;
+ }
+ .charts-dock-body iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+ }
+ .charts-dock-body iframe.charts-dock-next {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+ }
+ .charts-dock.collapsed .charts-dock-body {
+  display: none;
+ }
+ html.charts-dock-dark .charts-dock {
+  background: #222;
+  border-color: #444;
+ }
+</style>
+<div class="charts-dock" id="chartsDock">
+ <div class="charts-dock-head" id="chartsDockHead" title="<#LANG_CHARTS_PREVIEW_NOTE#>">
+  <i class="glyphicon glyphicon-eye-open"></i> <#LANG_PREVIEW#>
+  <span class="label label-warning" id="chartsDockDirty" style="display:none"><#LANG_CHARTS_UNSAVED#></span>
+  <span class="label label-info" id="chartsDockBusy" style="display:none"><#LANG_CHARTS_UPDATING#></span>
+  <i class="glyphicon glyphicon-chevron-down charts-dock-toggle" id="chartsDockIcon"></i>
+ </div>
+ <div class="charts-dock-body" id="chartsDockBody">
+  <iframe id="chartsPreviewFrame" src="<#ROOTHTML#>module/charts.html?id=<#ID#>&edit_save=1&height=[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]" style="height:[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]px"></iframe>
  </div>
 </div>
 <script type="text/javascript">
 (function () {
  var form = document.forms['frmEdit'];
+ var dock = document.getElementById('chartsDock');
+ var body = document.getElementById('chartsDockBody');
  var frame = document.getElementById('chartsPreviewFrame');
  if (!form || !frame) return;
  var base = '<#ROOTHTML#>module/charts.html?id=<#ID#>';
  var savedHeight = parseInt('[#UI_HEIGHT#]', 10) || 0;
+ var storeKey = 'chartsPreviewCollapsed';
  var timer = null;
+ var dirty = false;
+ var pending = null;
+
+ function store(value) {
+  try {
+   if (value === undefined) return window.localStorage.getItem(storeKey);
+   window.localStorage.setItem(storeKey, value);
+  } catch (e) {
+  }
+  return null;
+ }
+ function setCollapsed(collapsed) {
+  dock.classList.toggle('collapsed', collapsed);
+  document.getElementById('chartsDockIcon').className = 'glyphicon charts-dock-toggle ' + (collapsed ? 'glyphicon-chevron-up' : 'glyphicon-chevron-down');
+  document.body.style.paddingBottom = dock.offsetHeight + 'px';
+  store(collapsed ? '1' : '0');
+ }
+ document.getElementById('chartsDockHead').addEventListener('click', function () {
+  setCollapsed(!dock.classList.contains('collapsed'));
+ });
+ if (document.body && window.getComputedStyle) {
+  var bg = window.getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+  if (bg && (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 128) {
+   document.documentElement.classList.add('charts-dock-dark');
+  }
+ }
+ setCollapsed(store() === '1');
+ frame.addEventListener('load', function () {
+  document.body.style.paddingBottom = dock.offsetHeight + 'px';
+ });
 
  function el(name) {
   return form.elements[name];
@@ -77,15 +174,50 @@
   }
   return p;
  }
+
+ // load into a hidden frame and swap when ready, so the preview does not blink
+ function load(url, h) {
+  if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+  var next = document.createElement('iframe');
+  next.className = 'charts-dock-next';
+  next.style.height = h + 'px';
+  pending = next;
+  document.getElementById('chartsDockBusy').style.display = '';
+  next.addEventListener('load', function () {
+   if (pending !== next) return;
+   setTimeout(function () {
+    if (pending !== next) return;
+    next.className = '';
+    next.id = 'chartsPreviewFrame';
+    if (frame.parentNode) frame.parentNode.removeChild(frame);
+    frame = next;
+    pending = null;
+    document.getElementById('chartsDockBusy').style.display = 'none';
+   }, 600);
+  });
+  next.src = url;
+  body.appendChild(next);
+ }
  function refresh() {
+  if (!dirty) {
+   dirty = true;
+   document.getElementById('chartsDockDirty').style.display = '';
+  }
   clearTimeout(timer);
   timer = setTimeout(function () {
    var h = parseInt(val('ui_height'), 10) || savedHeight || 400;
-   frame.style.height = h + 'px';
-   frame.src = base + '&height=' + h + '&preview=' + encodeURIComponent(JSON.stringify(collect()));
+   load(base + '&height=' + h + '&preview=' + encodeURIComponent(JSON.stringify(collect())), h);
   }, 400);
  }
  form.addEventListener('input', refresh);
  form.addEventListener('change', refresh);
+ form.addEventListener('submit', function () {
+  dirty = false;
+ });
+ Array.prototype.forEach.call(document.querySelectorAll('.nav-tabs a'), function (a) {
+  a.addEventListener('click', function (e) {
+   if (dirty && !window.confirm('<#LANG_CHARTS_UNSAVED_LEAVE#>')) e.preventDefault();
+  });
+ });
 })();
 </script>

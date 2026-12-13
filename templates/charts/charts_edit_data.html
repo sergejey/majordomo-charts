@@ -11,10 +11,48 @@
 [#if ID=""#]
 <legend><#LANG_NEW_RECORD#></legend>
 [#endif ID#]
+<style>
+ .charts-series-table input[type=text], .charts-series-table select {
+  width: 100%;
+  min-width: 70px;
+ }
+ @media (max-width: 991px) {
+  .charts-series-table, .charts-series-table tbody, .charts-series-table tr, .charts-series-table td {
+   display: block;
+   width: 100% !important;
+  }
+  .charts-series-table tr.charts-series-head {
+   display: none;
+  }
+  .charts-series-table tr[data-chart-series] {
+   border-top: 2px solid #ddd;
+   padding-top: 6px;
+  }
+  .charts-series-table td {
+   border: 0 !important;
+   padding: 3px 0 !important;
+  }
+  .charts-series-table td[data-label]:before {
+   content: attr(data-label);
+   display: block;
+   font-weight: bold;
+  }
+  .charts-series-table td nobr {
+   display: flex;
+   align-items: center;
+   gap: 4px;
+  }
+  .charts-series-table .select2-container {
+   flex: 1;
+   width: auto !important;
+   min-width: 0;
+  }
+ }
+</style>
 <div class="form-group">
-<div>
-<table class="table table-stripped">
- <tr>
+<div class="col-xs-12">
+<table class="table table-stripped charts-series-table">
+ <tr class="charts-series-head">
   <td><#LANG_TITLE#></td>
   <td><#LANG_UNIT#></td>
   <td><#LANG_TYPE#></td>
@@ -26,9 +64,9 @@
  </tr>
  [#begin PROPERTIES#]
  <tr data-chart-series="[#ID#]">
-  <td valign="top"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
-  <td valign="top"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
-  <td valign="top"><select name="type[#ID#]">
+  <td valign="top" data-label="<#LANG_TITLE#>"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
+  <td valign="top" data-label="<#LANG_UNIT#>"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
+  <td valign="top" data-label="<#LANG_TYPE#>"><select name="type[#ID#]">
     [#if "<#HISTORY_DEPTH#>"!="0"#]
     <option value="spline">Spline
     <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
@@ -45,10 +83,10 @@
   <td>
   <a href="#" class="btn btn-default btn-sm" onClick='$("#settings_row[#ID#]").toggle();return false;'><i class="glyphicon glyphicon-cog"></i> <#LANG_SETUP#></a>
   </td>
-  <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
-  <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
+  <td valign="top" data-label="<#LANG_LINKED_OBJECT#>"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
+  <td valign="top" data-label="<#LANG_LINKED_PROPERTY#>"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="200"#]
-  <td valign="top"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
+  <td valign="top" data-label="<#LANG_PRIORITY#>"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
   <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i></td>
  </tr>
  <tr id="settings_row[#ID#]" style="display:none">
