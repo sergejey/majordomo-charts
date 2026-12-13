@@ -78,13 +78,27 @@
     }
    }
   } : {enabled: false};
+  // controls drawn by Highcharts (export menu, reset zoom) follow the widget background and label colours, or the theme
+  var themeBg = Highcharts.getOptions().chart.backgroundColor;
+  var menuDark = cu.bg ? chartsColorIsDark(cu.bg) : chartsColorIsDark(themeBg);
+  var menuBg = cu.bg || ((typeof themeBg === 'string' && themeBg !== 'transparent') ? themeBg : (menuDark ? '#2a2a2b' : '#ffffff'));
+  var menuText = cu.labelc || (menuDark ? '#E0E0E3' : '#333333');
+  var menuHover = Highcharts.color(menuBg).brighten(menuDark ? 0.15 : -0.1).get('rgb');
+  if (menuDark || cu.bg || cu.labelc) {
+   config.chart = config.chart || {};
+   config.chart.resetZoomButton = {
+    theme: {
+     fill: Highcharts.color(menuBg).brighten(menuDark ? 0.1 : 0).get('rgb'),
+     stroke: Highcharts.color(menuText).setOpacity(0.4).get('rgba'),
+     style: {color: menuText},
+     r: 3,
+     states: {
+      hover: {fill: menuHover, style: {color: menuText}}
+     }
+    }
+   };
+  }
   if (cu.export) {
-   // export menu follows the widget background and label colours, or the theme
-   var themeBg = Highcharts.getOptions().chart.backgroundColor;
-   var menuDark = cu.bg ? chartsColorIsDark(cu.bg) : chartsColorIsDark(themeBg);
-   var menuBg = cu.bg || ((typeof themeBg === 'string' && themeBg !== 'transparent') ? themeBg : (menuDark ? '#2a2a2b' : '#ffffff'));
-   var menuText = cu.labelc || (menuDark ? '#E0E0E3' : '#333333');
-   var menuHover = Highcharts.color(menuBg).brighten(menuDark ? 0.15 : -0.1).get('rgb');
    config.navigation = {
     menuStyle: {
      background: menuBg,

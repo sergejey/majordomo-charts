@@ -94,12 +94,25 @@
  function setCollapsed(collapsed) {
   dock.classList.toggle('collapsed', collapsed);
   document.getElementById('chartsDockIcon').className = 'glyphicon charts-dock-toggle ' + (collapsed ? 'glyphicon-chevron-up' : 'glyphicon-chevron-down');
-  document.body.style.paddingBottom = dock.offsetHeight + 'px';
+  updatePadding();
   store(collapsed ? '1' : '0');
+ }
+ // reserve space under the page only when the dock would cover the end of the editor
+ function updatePadding() {
+  var content = dock.parentNode;
+  document.body.style.paddingBottom = '';
+  var docHeight = document.documentElement.scrollHeight;
+  var contentBottom = content.getBoundingClientRect().bottom + window.pageYOffset;
+  var need = Math.ceil(contentBottom + dock.offsetHeight + 10 - docHeight);
+  if (need > 0) document.body.style.paddingBottom = need + 'px';
  }
  document.getElementById('chartsDockHead').addEventListener('click', function () {
   setCollapsed(!dock.classList.contains('collapsed'));
  });
+ window.addEventListener('resize', updatePadding);
+ if (window.ResizeObserver) {
+  new ResizeObserver(updatePadding).observe(dock.parentNode);
+ }
  if (document.body && window.getComputedStyle) {
   var bg = window.getComputedStyle(document.body).backgroundColor.match(/\d+/g);
   if (bg && (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 128) {
@@ -107,9 +120,7 @@
   }
  }
  setCollapsed(store() === '1');
- frame.addEventListener('load', function () {
-  document.body.style.paddingBottom = dock.offsetHeight + 'px';
- });
+ frame.addEventListener('load', updatePadding);
 
  function el(name) {
   return form.elements[name];
