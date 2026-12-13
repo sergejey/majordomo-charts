@@ -33,14 +33,16 @@
  }
 [#endif UI_EXPORT#]
  // true when the loaded Highcharts theme has a dark chart background
+ function chartsColorIsDark(color) {
+  if (color && color.stops) color = color.stops[0][1];
+  if (typeof color !== 'string') return false;
+  var c = Highcharts.color(color).rgba;
+  return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 128;
+ }
  function chartsThemeIsDark() {
   if (window.chartsDialMode === 'dark') return true;
   if (window.chartsDialMode === 'light') return false;
-  var bg = Highcharts.getOptions().chart.backgroundColor;
-  if (bg && bg.stops) bg = bg.stops[0][1];
-  if (typeof bg !== 'string') return false;
-  var c = Highcharts.color(bg).rgba;
-  return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 128;
+  return chartsColorIsDark(Highcharts.getOptions().chart.backgroundColor);
  }
  // applies options set in the chart editor on top of the template config
  function chartsApplyUi(config, cu, sus) {
@@ -76,6 +78,39 @@
     }
    }
   } : {enabled: false};
+  if (cu.export) {
+   // export menu follows the widget background and label colours, or the theme
+   var themeBg = Highcharts.getOptions().chart.backgroundColor;
+   var menuDark = cu.bg ? chartsColorIsDark(cu.bg) : chartsColorIsDark(themeBg);
+   var menuBg = cu.bg || ((typeof themeBg === 'string' && themeBg !== 'transparent') ? themeBg : (menuDark ? '#2a2a2b' : '#ffffff'));
+   var menuText = cu.labelc || (menuDark ? '#E0E0E3' : '#333333');
+   var menuHover = Highcharts.color(menuBg).brighten(menuDark ? 0.15 : -0.1).get('rgb');
+   config.navigation = {
+    menuStyle: {
+     background: menuBg,
+     border: '1px solid ' + Highcharts.color(menuText).setOpacity(0.3).get('rgba'),
+     boxShadow: '0 3px 10px rgba(0, 0, 0, ' + (menuDark ? '0.6' : '0.2') + ')'
+    },
+    menuItemStyle: {
+     color: menuText,
+     background: 'none'
+    },
+    menuItemHoverStyle: {
+     color: menuText,
+     background: menuHover
+    },
+    buttonOptions: {
+     symbolStroke: menuText,
+     theme: {
+      fill: menuDark ? Highcharts.color(menuBg).brighten(0.1).get('rgb') : menuBg,
+      states: {
+       hover: {fill: menuHover},
+       select: {fill: menuHover}
+      }
+     }
+    }
+   };
+  }
   if (cu.legend === 'off') {
    config.legend = {enabled: false};
   } else if (cu.legend === 'top') {
