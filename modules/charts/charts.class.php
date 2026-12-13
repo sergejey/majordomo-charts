@@ -575,6 +575,14 @@ class charts extends module
                     exit;
                 } else {
                     $chart_data = SQLSelectOne("SELECT * FROM charts_data WHERE ID='" . (int)$prop_id . "' AND CHART_ID='" . (int)$chart['ID'] . "'");
+                    // preview: stacking follows the unsaved series type
+                    if (gr('p_stack') !== '' && isset($chart_data['TYPE'])) {
+                        if (gr('p_stack')) {
+                            $chart_data['TYPE'] = 'area_stack';
+                        } elseif ($chart_data['TYPE'] == 'area_stack') {
+                            $chart_data['TYPE'] = 'area';
+                        }
+                    }
                 }
 
             }
@@ -640,24 +648,29 @@ class charts extends module
                                         $range = 5 * 60;
                                     }
 
-                                    $start_time = round($start_time / $range) * $range;
+                                    // buckets start after the data0 point to keep the series sorted
+                                    $start_time = (floor($start_time / $range) + 1) * $range;
                                     $current_time = $start_time;
                                     $avg_array = array();
                                     $data = array();
                                     $total = count($pre_data);
-                                    $avg = 0;
-                                    for ($i = 0; $i < $total; $i++) {
-                                        $data_time = $pre_data[$i]['UNX'];
-                                        if ($data_time >= $current_time) {
-                                            $avg_count = count($avg_array);
-                                            if ($avg_count > 0) {
+                                    // empty buckets keep the last known value
+                                    $avg = isset($data0['ID']) && $data0['ID'] ? (float)$data0['VALUE'] : 0;
+                                    for ($i = 0; $i <= $total; $i++) {
+                                        // one extra pass flushes buckets up to the end of the period
+                                        $data_time = ($i < $total) ? $pre_data[$i]['UNX'] : max($end_time, $current_time) + $range;
+                                        while ($data_time >= $current_time + $range) {
+                                            if (count($avg_array) > 0) {
                                                 $avg = round(array_sum($avg_array) / count($avg_array), 2);
                                             }
-                                            $data[] = array('UNX' => $current_time, 'VALUE' => $avg);
+                                            if ($current_time <= $end_time) {
+                                                $data[] = array('UNX' => $current_time, 'VALUE' => $avg);
+                                            }
                                             $current_time += $range;
                                             $avg_array = array();
-                                        } else {
-                                            $avg_array[] = $pre_data[$i]['VALUE'];
+                                        }
+                                        if ($i < $total) {
+                                            $avg_array[] = (float)str_replace(',', '.', $pre_data[$i]['VALUE']);
                                         }
                                     }
 
@@ -770,6 +783,9 @@ class charts extends module
                 list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
                 $properties[$i]['SETTINGS'] = $raw;
                 $properties[$i]['UI'] = $this->uiJson($series_ui);
+                if (is_array($preview)) {
+                    $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
+                }
             }
             $chart['CHART_UI'] = $this->uiJson($chart_ui);
             $chart['UI_EXPORT'] = $chart_ui['export'];
