@@ -24,6 +24,17 @@ config[#UNIQ_ID#] = {
   labels: {
    format: '{value:%e.%m}'
   },
+  min: [#HEAT_MIN#],
+  max: [#HEAT_MAX#],
+  // date labels under the middle of each day column
+  tickPositioner: function () {
+   var day = 24 * 3600 * 1000, days = Math.round((this.max - this.min) / day);
+   var step = Math.max(1, Math.ceil(days / Math.max(2, Math.floor(this.len / 45)))), ticks = [];
+   for (var t = this.min + day / 2; t < this.max; t += step * day) ticks.push(t);
+   return ticks;
+  },
+  startOnTick: false,
+  endOnTick: false,
   minPadding: 0,
   maxPadding: 0
  },
@@ -42,6 +53,7 @@ config[#UNIQ_ID#] = {
   }
  },
  colorAxis: {
+  reversed: false,
   stops: [
    [0, '#3060cf'],
    [0.5, '#fffbbc'],
@@ -56,6 +68,22 @@ config[#UNIQ_ID#] = {
  tooltip: {
   headerFormat: '',
   pointFormat: '{point.x:%e.%m}, {point.y}:00 <b>{point.value}</b>'
+ },
+ plotOptions: {
+  heatmap: {
+   dataLabels: {
+    enabled: [#if HEAT_LABELS="1"#]true[#else#]false[#endif#],
+    style: {
+     fontSize: '10px',
+     fontWeight: 'normal',
+     textOutline: 'none'
+    },
+    formatter: function () {
+     var d = this.series.tooltipOptions.valueDecimals;
+     return Highcharts.numberFormat(this.point.value, (typeof d === 'number') ? d : -1);
+    }
+   }
+  }
  },
  series: [
  [#begin PROPERTIES#][#if SIDX!=""#]

@@ -875,6 +875,15 @@ class charts extends module
             if ($chart['HISTORY_DEPTH'] > 0 && in_array($chart['FIRST_TYPE'], array('heatmap', 'xrange', 'windrose', 'scatter'), true)) {
                 $chart['SPECIAL'] = $chart['FIRST_TYPE'];
             }
+            if ($chart['SPECIAL'] == 'heatmap') {
+                // the x axis covers the whole period, one column per local day
+                $first_day = floor(($this->sessionTime($start_time, $diff) + $diff) / 86400);
+                $last_day = floor(($this->sessionTime(min($end_time, time()), $diff) + $diff) / 86400);
+                $chart['HEAT_MIN'] = $first_day * 86400 * 1000;
+                $chart['HEAT_MAX'] = ($last_day + 1) * 86400 * 1000;
+                // values fit inside the cells while there are only a few days
+                $chart['HEAT_LABELS'] = ($last_day - $first_day < 7) ? 1 : 0;
+            }
 
             $prop_name = $properties[0]['LINKED_PROPERTY'];
             $unit = isset($properties[0]['UNIT']) ? $properties[0]['UNIT'] : '';
