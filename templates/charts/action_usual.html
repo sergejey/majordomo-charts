@@ -420,7 +420,9 @@
   config.chart = config.chart || {};
   chartsWrapExport();
   chartsSmoothTooltip();
-  if (chartsIsTouch() && !isGauge && type !== 'pie' && config.xAxis && !Highcharts.isArray(config.xAxis)) {
+  // heatmap, state bars, scatter and wind rose keep the default tooltip next to the point
+  var ownTooltip = (config.chart && config.chart.polar) || ['heatmap', 'xrange', 'scatter', 'bar'].indexOf(type) >= 0;
+  if (chartsIsTouch() && !isGauge && type !== 'pie' && !ownTooltip && config.xAxis && !Highcharts.isArray(config.xAxis)) {
    config.xAxis.crosshair = Highcharts.merge(config.xAxis.crosshair === true ? {} : (config.xAxis.crosshair || {}), {snap: false});
    config.tooltip = config.tooltip || {};
    config.tooltip.animation = false;

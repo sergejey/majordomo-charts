@@ -22,7 +22,15 @@
   var f = document.forms['frmEdit'];
   f.elements['history_depth'].value = depth;
   f.elements['history_type'].value = type;
-  $(f.elements['history_type']).trigger('change');
+  // a native event, so listeners added without jQuery (the live preview) see it too
+  var ev;
+  try {
+   ev = new Event('change', {bubbles: true});
+  } catch (e) {
+   ev = document.createEvent('Event');
+   ev.initEvent('change', true, true);
+  }
+  f.elements['history_type'].dispatchEvent(ev);
   chartsToggleMode();
   return false;
  }
