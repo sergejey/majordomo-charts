@@ -1,5 +1,27 @@
 
 <!-- Table 'charts' edit -->
+<script type="text/javascript">
+ // show only settings that apply to the series type selected in its row
+ function chartsToggleSeriesFields(id) {
+  var f = document.forms['frmEdit'];
+  var sel = f && f.elements['type' + id];
+  var panel = document.getElementById('settings_row' + id);
+  if (!sel || !panel) return;
+  var type = sel.value;
+  $(panel).find('[data-types]').each(function () {
+   this.style.display = (' ' + this.getAttribute('data-types') + ' ').indexOf(' ' + type + ' ') >= 0 ? '' : 'none';
+  });
+ }
+ $(function () {
+  $('.charts-series-panel').each(function () {
+   var id = this.getAttribute('data-series');
+   chartsToggleSeriesFields(id);
+   $(document.forms['frmEdit'].elements['type' + id]).on('change', function () {
+    chartsToggleSeriesFields(id);
+   });
+  });
+ });
+</script>
 <form action="?" method="post" enctype="multipart/form-data" name="frmEdit" class="form-horizontal">
 [#if OK#]
 <div class="alert alert-success"><#LANG_DATA_SAVED#></div>
@@ -163,22 +185,22 @@
 </table>
 </div>
 [#begin PROPERTIES#]
-<div id="settings_row[#ID#]" class="panel panel-default" style="display:none">
+<div id="settings_row[#ID#]" class="panel panel-default charts-series-panel" data-series="[#ID#]" style="display:none">
  <div class="panel-heading"><i class="glyphicon glyphicon-cog"></i> [#TITLE#]</div>
  <div class="panel-body charts-ui">
    <div class="charts-ui-grid">
-    <div>
+    <div data-types="spline spline_min column area area_stack solidgauge">
      <label><#LANG_COLOR#></label>
      <div class="charts-ui-color">
       <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#]></label>
       <input type="color" class="form-control" name="ui_color[#ID#]" value="[#UI_COLOR#]" onInput="this.form.elements['ui_color_on[#ID#]'].checked=true;">
      </div>
     </div>
-    <div>
+    <div data-types="spline spline_min area area_stack">
      <label><#LANG_CHARTS_LINE_WIDTH#></label>
      <input type="number" min="0" max="10" class="form-control" name="ui_width[#ID#]" value="[#UI_WIDTH#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-    <div>
+    <div data-types="spline area area_stack">
      <label><#LANG_CHARTS_MARKERS#></label>
      <select class="form-control" name="ui_markers[#ID#]">
       <option value=""><#LANG_DEFAULT#>
@@ -186,23 +208,24 @@
       <option value="off"[#if UI_MARKERS="off"#] selected[#endif#]><#LANG_OFF#>
      </select>
     </div>
-    <div>
+    <div data-types="spline spline_min column area area_stack gauge solidgauge pie">
      <label><#LANG_CHARTS_DECIMALS#></label>
      <input type="number" min="0" max="6" class="form-control" name="ui_decimals[#ID#]" value="[#UI_DECIMALS#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-    <div>
+    <div data-types="spline spline_min column area area_stack gauge solidgauge">
      <label><#LANG_MIN_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_min[#ID#]" value="[#UI_MIN#]">
     </div>
-    <div>
+    <div data-types="spline spline_min column area area_stack gauge solidgauge">
      <label><#LANG_MAX_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_max[#ID#]" value="[#UI_MAX#]">
     </div>
-    <div class="charts-ui-wide">
+    <div class="charts-ui-wide" data-types="area area_stack solidgauge">
      <label><#LANG_CHARTS_GRADIENT#></label>
      <label class="charts-ui-inline"><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <small><#LANG_CHARTS_GRADIENT_HINT#></small></label>
     </div>
    </div>
+   <div data-types="spline spline_min column area area_stack gauge solidgauge">
    <label><#LANG_CHARTS_ZONES#></label>
    [#begin ZONES#]
    <div class="charts-ui-zone">
@@ -214,6 +237,7 @@
     <input type="color" class="form-control" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
    </div>
    [#end ZONES#]
+   </div>
    <label style="margin-top:10px"><#LANG_CHARTS_RAW#></label>
    <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
  </div>

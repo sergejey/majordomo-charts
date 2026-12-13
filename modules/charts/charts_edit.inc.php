@@ -177,6 +177,10 @@
 
   }
   $chart_ui=$this->parseChartUi(isset($rec['TYPE']) ? $rec['TYPE'] : '');
+  if (isset($rec['ID']) && $rec['ID']) {
+   $gauges=SQLSelectOne("SELECT COUNT(*) AS N FROM charts_data WHERE CHART_ID=".(int)$rec['ID']." AND TYPE IN ('gauge','solidgauge')");
+   $out['HAS_GAUGE']=!empty($gauges['N']) ? 1 : 0;
+  }
   foreach($chart_ui as $k=>$v) {
    $out['UI_'.strtoupper($k)]=$v;
   }

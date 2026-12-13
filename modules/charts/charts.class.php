@@ -192,22 +192,19 @@ class charts extends module
 
     function getDepthByType($depth)
     {
-        if (preg_match('/(\d+)(\w+)/', $depth, $m)) {
-            $depth = $m[1];
-            if ($m[2] == 'd') {
-                $type = 24 * 60;
-            } elseif ($m[2] == 'h') {
-                $type = 60;
-            } elseif ($m[2] == 'm') {
-                $type = 24 * 30 * 60;
-            }
-            $chart['HISTORY_DEPTH'] = $depth;
-            $chart['HISTORY_TYPE'] = $type;
-        } else {
-            $chart['HISTORY_DEPTH'] = 7;
-            $chart['HISTORY_TYPE'] = 24;
+        // accepts "1d", "6h", "2w", "1m", "1y" and words: "day", "3days", "week", "hour", "month", "year"
+        $units = array(
+            'h' => 60, 'hour' => 60, 'hours' => 60,
+            'd' => 1440, 'day' => 1440, 'days' => 1440,
+            'w' => 10080, 'week' => 10080, 'weeks' => 10080,
+            'm' => 24 * 30 * 60, 'month' => 24 * 30 * 60, 'months' => 24 * 30 * 60,
+            'y' => 525600, 'year' => 525600, 'years' => 525600,
+        );
+        if (preg_match('/^\s*(\d*)\s*([a-z]+)\s*$/i', (string)$depth, $m) && isset($units[strtolower($m[2])])) {
+            $value = ($m[1] === '') ? 1 : max(1, (int)$m[1]);
+            return array($value, $units[strtolower($m[2])]);
         }
-        return array($depth, $type);
+        return array(1, 1440);
     }
 
     function uiColor($v)

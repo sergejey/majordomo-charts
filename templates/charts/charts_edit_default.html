@@ -1,11 +1,29 @@
 
 <!-- Table 'charts' edit -->
 <script type="text/javascript">
+ // show only options that apply to the chart kind: history (period > 0) or realtime (period = 0)
+ function chartsToggleMode() {
+  var f = document.forms['frmEdit'];
+  if (!f || !f.elements['history_depth']) return;
+  var realtime = (parseInt(f.elements['history_depth'].value, 10) || 0) === 0;
+  var hasGauge = '[#HAS_GAUGE#]' === '1';
+  $(f).find('[data-charts-mode]').each(function () {
+   var mode = this.getAttribute('data-charts-mode');
+   var show = (mode === 'realtime') === realtime;
+   if (show && this.getAttribute('data-charts-gauge') && !hasGauge) show = false;
+   this.style.display = show ? '' : 'none';
+  });
+ }
+ $(function () {
+  chartsToggleMode();
+  $(document.forms['frmEdit']).on('input change', '[name=history_depth]', chartsToggleMode);
+ });
  function chartsSetPeriod(depth, type) {
   var f = document.forms['frmEdit'];
   f.elements['history_depth'].value = depth;
   f.elements['history_type'].value = type;
   $(f.elements['history_type']).trigger('change');
+  chartsToggleMode();
   return false;
  }
 </script>
@@ -66,14 +84,16 @@
  <#LANG_PERIOD#>:
  </label>
  <div class="col-lg-4">
- <input type="text" class="form-control" name="history_depth" value="[#HISTORY_DEPTH#]" id="type">
- <select name="history_type" class="form-control">
+ <div style="display:flex;gap:6px">
+ <input type="number" min="0" class="form-control" style="width:90px;flex:none" name="history_depth" value="[#HISTORY_DEPTH#]" id="history_depth">
+ <select name="history_type" class="form-control" style="flex:1;min-width:0">
   <option value="1"><#LANG_MINUTES#>
   <option value="60"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
   <option value="1440"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
   <option value="10080"[#if HISTORY_TYPE="10080"#] selected[#endif#]><#LANG_CHARTS_WEEKS#>
   <option value="44640"[#if HISTORY_TYPE="44640"#] selected[#endif#]><#LANG_CHARTS_MONTHS#>
  </select>
+ </div>
  <div class="btn-group btn-group-xs" style="margin-top:5px">
   <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(0,1);">0</button>
   <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(1,60);">1 <#LANG_CHARTS_SHORT_HOURS#></button>
@@ -85,7 +105,7 @@
  </div>
 </div>
 
-<div class="form-group">
+<div class="form-group" data-charts-mode="history">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP#>:</label>
  <div class="col-lg-4">
  <select name="ui_group" class="form-control">
@@ -97,7 +117,7 @@
  </div>
 </div>
 
-<div class="form-group">
+<div class="form-group" data-charts-mode="history">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP_TYPE#>:</label>
  <div class="col-lg-4">
  <select name="ui_gtype" class="form-control">
@@ -130,7 +150,7 @@
  </div>
 </div>
 
-<div class="form-group">
+<div class="form-group" data-charts-mode="history">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID#>:</label>
  <div class="col-lg-4">
  <select name="ui_grid" class="form-control">
@@ -141,7 +161,7 @@
  </div>
 </div>
 
-<div class="form-group">
+<div class="form-group" data-charts-mode="realtime" data-charts-gauge="1">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_DIAL#>:</label>
  <div class="col-lg-4">
  <select name="ui_dial" class="form-control">
