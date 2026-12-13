@@ -47,6 +47,9 @@ $dictionary = array(
 	'CHARTS_IMPORTED'        => 'Charts imported',
 	'CHARTS_IMPORT_ERROR'    => 'Import failed: the file is not a charts export',
 	'CHARTS_IMPORT_NOTE'     => 'Charts export file (JSON). Charts are added as new ones. Warning: the file may contain JS code (Highcharts Setup, extra JS) that runs in the browser when the chart is shown. Import only files from trusted sources.',
+	'CHARTS_AXIS_COLOR'      => 'Axis colour',
+	'CHARTS_TICK_COLOR'      => 'Scale (tick) colour',
+	'CHARTS_LABEL_COLOR'     => 'Axis label colour',
 );
 
 foreach ($dictionary as $key => $value) {

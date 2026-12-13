@@ -247,7 +247,20 @@ class charts extends module
         $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
         $height = isset($ui['height']) ? (int)$ui['height'] : 0;
         $res['height'] = ($height >= 100 && $height <= 2000) ? $height : 0;
+        foreach (array('axisc', 'tickc', 'labelc') as $k) {
+            $res[$k] = $this->uiColor(isset($ui[$k]) ? $ui[$k] : '');
+        }
         return $res;
+    }
+
+    // charts.TYPE is varchar(255): store only options that differ from defaults
+    function chartUiStore($ui)
+    {
+        $ui = $this->sanitizeChartUi($ui);
+        foreach ($ui as $k => $v) {
+            if ($v === '' || $v === 0) unset($ui[$k]);
+        }
+        return $ui ? json_encode($ui) : '{}';
     }
 
     function parseChartUi($value)
@@ -354,7 +367,7 @@ class charts extends module
             if (isset($c['ht']) && in_array((int)$c['ht'], array(1, 60, 1440, 10080, 44640))) {
                 $chart['HISTORY_TYPE'] = (int)$c['ht'];
             }
-            if (isset($c['ui'])) $chart['TYPE'] = json_encode($this->sanitizeChartUi($c['ui']));
+            if (isset($c['ui'])) $chart['TYPE'] = $this->chartUiStore($c['ui']);
         }
         if (isset($preview['s']) && is_array($preview['s'])) {
             $types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
@@ -950,7 +963,7 @@ class charts extends module
             $rec['HISTORY_DEPTH'] = isset($item['HISTORY_DEPTH']) ? max(0, (int)$item['HISTORY_DEPTH']) : 0;
             $rec['HISTORY_TYPE'] = (isset($item['HISTORY_TYPE']) && in_array((int)$item['HISTORY_TYPE'], array(1, 60, 1440, 10080, 44640))) ? (int)$item['HISTORY_TYPE'] : 1;
             $rec['HIGHCHARTS_SETUP'] = isset($item['HIGHCHARTS_SETUP']) ? (string)$item['HIGHCHARTS_SETUP'] : '';
-            $rec['TYPE'] = json_encode($this->sanitizeChartUi(isset($item['UI']) ? $item['UI'] : array()));
+            $rec['TYPE'] = $this->chartUiStore(isset($item['UI']) ? $item['UI'] : array());
             $rec['ID'] = SQLInsert('charts', $rec);
             $series_list = (isset($item['DATA']) && is_array($item['DATA'])) ? $item['DATA'] : array();
             foreach ($series_list as $series) {

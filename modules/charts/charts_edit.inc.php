@@ -31,7 +31,7 @@
   //updating 'TYPE' (varchar)
    // keep stored options when an older edit template does not post them
    if (isset($_REQUEST['ui_legend'])) {
-   $rec['TYPE']=json_encode($this->sanitizeChartUi(array(
+   $rec['TYPE']=$this->chartUiStore(array(
     'credits'=>gr('ui_credits'),
     'export'=>gr('ui_export'),
     'legend'=>gr('ui_legend'),
@@ -40,7 +40,10 @@
     'group'=>gr('ui_group'),
     'gtype'=>gr('ui_gtype'),
     'height'=>gr('ui_height'),
-   )));
+    'axisc'=>gr('ui_axisc_on') ? gr('ui_axisc') : '',
+    'tickc'=>gr('ui_tickc_on') ? gr('ui_tickc') : '',
+    'labelc'=>gr('ui_labelc_on') ? gr('ui_labelc') : '',
+   ));
    }
 
    global $theme;
@@ -183,6 +186,10 @@
   }
   foreach($chart_ui as $k=>$v) {
    $out['UI_'.strtoupper($k)]=$v;
+  }
+  foreach(array('axisc'=>'#ccd6eb', 'tickc'=>'#ccd6eb', 'labelc'=>'#666666') as $k=>$default) {
+   $out['UI_'.strtoupper($k).'_ON']=$chart_ui[$k]!='' ? 1 : 0;
+   $out['UI_'.strtoupper($k)]=$chart_ui[$k]!='' ? $chart_ui[$k] : $default;
   }
   if (isset($rec['TYPE'])) unset($rec['TYPE']);
   if (is_array($rec)) {

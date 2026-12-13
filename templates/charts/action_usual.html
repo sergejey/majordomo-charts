@@ -169,6 +169,21 @@
     }
    }
   });
+  var xAxes = Highcharts.isArray(config.xAxis) ? config.xAxis : (config.xAxis ? [config.xAxis] : []);
+  yAxes.concat(xAxes).forEach(function (a) {
+   if (cu.axisc) a.lineColor = cu.axisc;
+   if (cu.tickc) {
+    a.tickColor = cu.tickc;
+    a.minorTickColor = cu.tickc;
+   }
+   if (cu.labelc) {
+    ['labels', 'title'].forEach(function (k) {
+     a[k] = a[k] || {};
+     a[k].style = a[k].style || {};
+     a[k].style.color = cu.labelc;
+    });
+   }
+  });
   return config;
  }
 </script>

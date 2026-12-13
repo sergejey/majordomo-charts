@@ -161,6 +161,63 @@
  </div>
 </div>
 
+<style>
+ .charts-ui-color {
+  display: flex;
+ }
+ .charts-ui-color .charts-ui-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+ }
+ .charts-ui-color .charts-ui-check input {
+  margin: 0;
+ }
+ .charts-ui-color input[type=color] {
+  flex: 1;
+  height: 34px;
+  padding: 2px 4px;
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+ }
+</style>
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_AXIS_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_axisc_on" value="1"[#if UI_AXISC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_axisc" value="[#UI_AXISC#]" onInput="this.form.elements['ui_axisc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TICK_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_tickc_on" value="1"[#if UI_TICKC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_tickc" value="[#UI_TICKC#]" onInput="this.form.elements['ui_tickc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_LABEL_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_labelc_on" value="1"[#if UI_LABELC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_labelc" value="[#UI_LABELC#]" onInput="this.form.elements['ui_labelc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
 <div class="form-group" data-charts-mode="realtime" data-charts-gauge="1">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_DIAL#>:</label>
  <div class="col-lg-4">
