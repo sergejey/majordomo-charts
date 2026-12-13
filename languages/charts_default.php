@@ -56,6 +56,8 @@ $dictionary = array(
 	'CHARTS_GRID_COLOR'      => 'Grid colour',
 	'CHARTS_GRID_WIDTH'      => 'Grid line width, px',
 	'CHARTS_GRID_STEP'       => 'Grid step, px',
+	'CHARTS_TOOLTIP_BG'      => 'Tooltip background',
+	'CHARTS_TOOLTIP_TEXT'    => 'Tooltip text',
 );
 
 foreach ($dictionary as $key => $value) {

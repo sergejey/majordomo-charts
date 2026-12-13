@@ -257,7 +257,7 @@ class charts extends module
         $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
         $height = isset($ui['height']) ? (int)$ui['height'] : 0;
         $res['height'] = ($height >= 100 && $height <= 2000) ? $height : 0;
-        foreach (array('axisc', 'tickc', 'labelc', 'bg', 'pbg', 'pbg2', 'gc') as $k) {
+        foreach (array('axisc', 'tickc', 'labelc', 'bg', 'pbg', 'pbg2', 'gc', 'ttb', 'ttc') as $k) {
             $res[$k] = $this->uiColorRgb(isset($ui[$k]) ? $ui[$k] : '');
         }
         $gw = isset($ui['gw']) ? (int)$ui['gw'] : 0;
@@ -267,7 +267,7 @@ class charts extends module
         return $res;
     }
 
-    // charts.TYPE is varchar(255): store only options that differ from defaults
+    // store only options that differ from defaults
     function chartUiStore($ui)
     {
         $ui = $this->sanitizeChartUi($ui);
@@ -275,6 +275,37 @@ class charts extends module
             if ($v === '' || $v === 0) unset($ui[$k]);
         }
         return $ui ? json_encode($ui) : '{}';
+    }
+
+    // chart options live in charts.UI_OPTIONS; charts.TYPE holds them in installs saved before that column
+    function chartUiValue($chart)
+    {
+        if (!empty($chart['UI_OPTIONS'])) {
+            return $chart['UI_OPTIONS'];
+        }
+        if (isset($chart['TYPE']) && substr(trim((string)$chart['TYPE']), 0, 1) == '{') {
+            return $chart['TYPE'];
+        }
+        return '';
+    }
+
+    // the column is added by dbInstall on module install; files copied over an install need it here
+    function ensureUiColumn()
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+        $fields = SQLGetFields('charts');
+        if (is_array($fields)) {
+            foreach ($fields as $field) {
+                if ($field['Field'] == 'UI_OPTIONS') {
+                    return;
+                }
+            }
+        }
+        SQLExec("ALTER TABLE charts ADD `UI_OPTIONS` text");
     }
 
     function parseChartUi($value)
@@ -381,7 +412,7 @@ class charts extends module
             if (isset($c['ht']) && in_array((int)$c['ht'], array(1, 60, 1440, 10080, 44640))) {
                 $chart['HISTORY_TYPE'] = (int)$c['ht'];
             }
-            if (isset($c['ui'])) $chart['TYPE'] = $this->chartUiStore($c['ui']);
+            if (isset($c['ui'])) $chart['UI_OPTIONS'] = $this->chartUiStore($c['ui']);
         }
         if (isset($preview['s']) && is_array($preview['s'])) {
             $types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
@@ -477,7 +508,7 @@ class charts extends module
             $this->applyPreview($chart, $no_properties, array('c' => array('hd' => gr('p_hd'), 'ht' => gr('p_ht'))));
         }
 
-        $chart_ui = $this->parseChartUi(isset($chart['TYPE']) ? $chart['TYPE'] : '');
+        $chart_ui = $this->parseChartUi(isset($chart) ? $this->chartUiValue($chart) : '');
         if ($group == '' && $chart_ui['group'] != '') {
             $group = $chart_ui['group'];
             $out['GROUP'] = $group;
@@ -939,7 +970,7 @@ class charts extends module
             foreach (array('TITLE', 'SUBTITLE', 'THEME', 'HISTORY_DEPTH', 'HISTORY_TYPE', 'HIGHCHARTS_SETUP') as $k) {
                 $rec[$k] = $chart[$k];
             }
-            $rec['UI'] = $this->parseChartUi($chart['TYPE']);
+            $rec['UI'] = $this->parseChartUi($this->chartUiValue($chart));
             $rec['DATA'] = array();
             $data = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID=" . (int)$chart['ID'] . " ORDER BY PRIORITY DESC, ID");
             foreach ($data as $item) {
@@ -967,6 +998,7 @@ class charts extends module
         }
         $series_types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
         $themes = $this->getThemes();
+        $this->ensureUiColumn();
         $total = 0;
         foreach ($data['CHARTS'] as $item) {
             if (!is_array($item) || !isset($item['TITLE']) || trim((string)$item['TITLE']) === '') continue;
@@ -977,7 +1009,7 @@ class charts extends module
             $rec['HISTORY_DEPTH'] = isset($item['HISTORY_DEPTH']) ? max(0, (int)$item['HISTORY_DEPTH']) : 0;
             $rec['HISTORY_TYPE'] = (isset($item['HISTORY_TYPE']) && in_array((int)$item['HISTORY_TYPE'], array(1, 60, 1440, 10080, 44640))) ? (int)$item['HISTORY_TYPE'] : 1;
             $rec['HIGHCHARTS_SETUP'] = isset($item['HIGHCHARTS_SETUP']) ? (string)$item['HIGHCHARTS_SETUP'] : '';
-            $rec['TYPE'] = $this->chartUiStore(isset($item['UI']) ? $item['UI'] : array());
+            $rec['UI_OPTIONS'] = $this->chartUiStore(isset($item['UI']) ? $item['UI'] : array());
             $rec['ID'] = SQLInsert('charts', $rec);
             $series_list = (isset($item['DATA']) && is_array($item['DATA'])) ? $item['DATA'] : array();
             foreach ($series_list as $series) {
@@ -1395,6 +1427,7 @@ class charts extends module
  charts: HISTORY_TYPE int(3) NOT NULL DEFAULT '1'
  charts: HIGHCHARTS_SETUP text
  charts: HIGHCHARTS_CONFIG text
+ charts: UI_OPTIONS text
  charts_data: ID int(10) unsigned NOT NULL auto_increment
  charts_data: TITLE varchar(100) NOT NULL DEFAULT ''
  charts_data: VALUE varchar(255) NOT NULL DEFAULT ''

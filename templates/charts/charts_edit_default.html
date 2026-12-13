@@ -269,6 +269,26 @@
  </div>
 </div>
 
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TOOLTIP_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_ttb_on" value="1"[#if UI_TTB_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_ttb" value="[#UI_TTB#]" onInput="this.form.elements['ui_ttb_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TOOLTIP_TEXT#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_ttc_on" value="1"[#if UI_TTC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_ttc" value="[#UI_TTC#]" onInput="this.form.elements['ui_ttc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
 <div class="form-group" data-charts-mode="realtime" data-charts-gauge="1">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_DIAL#>:</label>
  <div class="col-lg-4">

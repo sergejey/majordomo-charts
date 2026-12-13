@@ -119,6 +119,14 @@
    config.legend = {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'};
   }
   config.chart = config.chart || {};
+  if (cu.ttb || cu.ttc) {
+   config.tooltip = config.tooltip || {};
+   if (cu.ttb) config.tooltip.backgroundColor = cu.ttb;
+   if (cu.ttc) {
+    config.tooltip.style = config.tooltip.style || {};
+    config.tooltip.style.color = cu.ttc;
+   }
+  }
   if (cu.bg) {
    config.chart.style = config.chart.style || {};
    config.chart.style.backgroundColor = cu.bg;

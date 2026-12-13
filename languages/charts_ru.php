@@ -56,6 +56,8 @@ $dictionary = array(
 	'CHARTS_GRID_COLOR'      => 'Цвет сетки',
 	'CHARTS_GRID_WIDTH'      => 'Толщина линий сетки, px',
 	'CHARTS_GRID_STEP'       => 'Шаг сетки, px',
+	'CHARTS_TOOLTIP_BG'      => 'Фон подсказок',
+	'CHARTS_TOOLTIP_TEXT'    => 'Текст подсказок',
 );
 
 foreach ($dictionary as $key => $value) {

@@ -28,10 +28,13 @@
   //updating 'SUBTITLE' (varchar)
    global $subtitle;
    $rec['SUBTITLE']=$subtitle;
-  //updating 'TYPE' (varchar)
    // keep stored options when an older edit template does not post them
    if (isset($_REQUEST['ui_legend'])) {
-   $rec['TYPE']=$this->chartUiStore(array(
+   $this->ensureUiColumn();
+   if (isset($rec['TYPE']) && substr(trim((string)$rec['TYPE']), 0, 1) == '{') {
+    $rec['TYPE']='';
+   }
+   $rec['UI_OPTIONS']=$this->chartUiStore(array(
     'credits'=>gr('ui_credits'),
     'export'=>gr('ui_export'),
     'legend'=>gr('ui_legend'),
@@ -49,6 +52,8 @@
     'gc'=>gr('ui_gc_on') ? gr('ui_gc') : '',
     'gw'=>gr('ui_gw'),
     'gs'=>gr('ui_gs'),
+    'ttb'=>gr('ui_ttb_on') ? gr('ui_ttb') : '',
+    'ttc'=>gr('ui_ttc_on') ? gr('ui_ttc') : '',
    ));
    }
 
@@ -185,7 +190,7 @@
    }
 
   }
-  $chart_ui=$this->parseChartUi(isset($rec['TYPE']) ? $rec['TYPE'] : '');
+  $chart_ui=$this->parseChartUi(is_array($rec) ? $this->chartUiValue($rec) : '');
   if (isset($rec['ID']) && $rec['ID']) {
    $gauges=SQLSelectOne("SELECT COUNT(*) AS N FROM charts_data WHERE CHART_ID=".(int)$rec['ID']." AND TYPE IN ('gauge','solidgauge')");
    $out['HAS_GAUGE']=!empty($gauges['N']) ? 1 : 0;
@@ -193,11 +198,11 @@
   foreach($chart_ui as $k=>$v) {
    $out['UI_'.strtoupper($k)]=$v;
   }
-  foreach(array('axisc'=>'#ccd6eb', 'tickc'=>'#ccd6eb', 'labelc'=>'#666666', 'bg'=>'#ffffff', 'pbg'=>'#ffffff', 'pbg2'=>'#e6e6e6', 'gc'=>'#e6e6e6') as $k=>$default) {
+  foreach(array('axisc'=>'#ccd6eb', 'tickc'=>'#ccd6eb', 'labelc'=>'#666666', 'bg'=>'#ffffff', 'pbg'=>'#ffffff', 'pbg2'=>'#e6e6e6', 'gc'=>'#e6e6e6', 'ttb'=>'#f7f7f7', 'ttc'=>'#333333') as $k=>$default) {
    $out['UI_'.strtoupper($k).'_ON']=$chart_ui[$k]!='' ? 1 : 0;
    $out['UI_'.strtoupper($k)]=$chart_ui[$k]!='' ? $chart_ui[$k] : $default;
   }
-  if (isset($rec['TYPE'])) unset($rec['TYPE']);
+  unset($rec['TYPE'], $rec['UI_OPTIONS']);
   if (is_array($rec)) {
    foreach($rec as $k=>$v) {
     if ($v && !is_array($v)) {
