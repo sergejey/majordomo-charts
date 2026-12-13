@@ -327,6 +327,7 @@
   if (cu.bg) {
    config.chart.style = config.chart.style || {};
    config.chart.style.backgroundColor = cu.bg;
+   config.chart.backgroundColor = cu.bg;
   }
   if (!isGauge && type !== 'pie') {
    if (cu.pbg) {
@@ -448,7 +449,8 @@
  }
 </script>
 <style>
-    .highcharts-background {
+    /* only charts without their own theme blend into the page */
+    .charts-transparent .highcharts-background {
         fill: rgba(0, 0, 0, 0);
     }
 </style>
@@ -526,7 +528,7 @@
     <a href="#" id="btnFullScreen[#UNIQ_ID#]" class="btn btn-default btn-success"><i class="glyphicon glyphicon-fullscreen"></i></a>
 </div>
 [#endif#]
-<div id="container_[#UNIQ_ID#]" style="width:[#WIDTH#]; height:[#HEIGHT#];"></div>
+<div id="container_[#UNIQ_ID#]"[#if THEME=""#] class="charts-transparent"[#endif#] style="width:[#WIDTH#]; height:[#HEIGHT#];"></div>
 <script language="javascript">
 var chartUpdateTimer[#UNIQ_ID#];
 function requestData[#UNIQ_ID#]() {
