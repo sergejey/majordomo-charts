@@ -18,6 +18,31 @@
  }
  .charts-series-table td {
   position: relative;
+  vertical-align: middle !important;
+ }
+ .charts-series-table td .btn {
+  white-space: nowrap;
+ }
+ .charts-series-table .select2-container .select2-selection--single {
+  height: 30px;
+  font-size: 12px;
+ }
+ .charts-series-table .select2-container .select2-selection--single .select2-selection__rendered {
+  line-height: 28px;
+ }
+ .charts-series-table .select2-container .select2-selection--single .select2-selection__arrow {
+  height: 28px;
+ }
+ @media (max-width: 991px) {
+  .charts-series-table .input-sm, .charts-series-table .select2-container .select2-selection--single {
+   height: 32px;
+  }
+  .charts-series-table .select2-container .select2-selection--single .select2-selection__rendered {
+   line-height: 30px;
+  }
+  .charts-series-table .select2-container .select2-selection--single .select2-selection__arrow {
+   height: 30px;
+  }
  }
  .charts-ui label {
   display: block;
@@ -104,9 +129,9 @@
  </tr>
  [#begin PROPERTIES#]
  <tr data-chart-series="[#ID#]">
-  <td valign="top"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
-  <td valign="top"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
-  <td valign="top"><select name="type[#ID#]">
+  <td valign="top"><input type="text" class="form-control input-sm" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
+  <td valign="top"><input type="text" class="form-control input-sm" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
+  <td valign="top"><select class="form-control input-sm" name="type[#ID#]">
     [#if "<#HISTORY_DEPTH#>"!="0"#]
     <option value="spline">Spline
     <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
@@ -126,8 +151,8 @@
   <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
   <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="200"#]
-  <td valign="top"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
-  <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i></td>
+  <td valign="top"><input type="text" class="form-control input-sm" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
+  <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default btn-sm" title="<#LANG_DELETE#>"><i class="glyphicon glyphicon-remove"></i></a></td>
  </tr>
  [#end PROPERTIES#]
  <tr>
