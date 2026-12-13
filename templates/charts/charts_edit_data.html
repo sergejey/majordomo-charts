@@ -19,6 +19,74 @@
  .charts-series-table td {
   position: relative;
  }
+ .charts-ui label {
+  display: block;
+  margin-bottom: 4px;
+ }
+ .charts-ui-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 15px;
+  margin-bottom: 12px;
+ }
+ .charts-ui-wide {
+  grid-column: span 2;
+ }
+ .charts-ui .charts-ui-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0;
+  font-weight: normal;
+ }
+ .charts-ui-inline input {
+  margin: 0;
+  flex: none;
+ }
+ .charts-ui-color {
+  display: flex;
+ }
+ .charts-ui .charts-ui-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+ }
+ .charts-ui-check input {
+  margin: 0;
+ }
+ .charts-ui-color input[type=color] {
+  flex: 1;
+  border-radius: 0 4px 4px 0;
+ }
+ .charts-ui input[type=color] {
+  height: 34px;
+  padding: 2px 4px;
+  cursor: pointer;
+ }
+ .charts-ui-zone {
+  display: grid;
+  grid-template-columns: 16px auto minmax(60px, 110px) auto minmax(60px, 110px) 60px;
+  justify-content: start;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+ }
+ .charts-ui-zone input[type=checkbox] {
+  margin: 0;
+ }
+ @media (max-width: 767px) {
+  .charts-ui-grid {
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+ }
 </style>
 <div class="form-group">
 <div class="col-xs-12">
@@ -72,20 +140,20 @@
 [#begin PROPERTIES#]
 <div id="settings_row[#ID#]" class="panel panel-default" style="display:none">
  <div class="panel-heading"><i class="glyphicon glyphicon-cog"></i> [#TITLE#]</div>
- <div class="panel-body">
-   <div class="row">
-    <div class="col-sm-6 col-md-3">
+ <div class="panel-body charts-ui">
+   <div class="charts-ui-grid">
+    <div>
      <label><#LANG_COLOR#></label>
-     <div class="input-group">
-      <span class="input-group-addon"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#] title="<#LANG_CHARTS_CUSTOM#>"></span>
+     <div class="charts-ui-color">
+      <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#]></label>
       <input type="color" class="form-control" name="ui_color[#ID#]" value="[#UI_COLOR#]" onInput="this.form.elements['ui_color_on[#ID#]'].checked=true;">
      </div>
     </div>
-    <div class="col-sm-6 col-md-3">
+    <div>
      <label><#LANG_CHARTS_LINE_WIDTH#></label>
      <input type="number" min="0" max="10" class="form-control" name="ui_width[#ID#]" value="[#UI_WIDTH#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-    <div class="col-sm-6 col-md-3">
+    <div>
      <label><#LANG_CHARTS_MARKERS#></label>
      <select class="form-control" name="ui_markers[#ID#]">
       <option value=""><#LANG_DEFAULT#>
@@ -93,40 +161,36 @@
       <option value="off"[#if UI_MARKERS="off"#] selected[#endif#]><#LANG_OFF#>
      </select>
     </div>
-    <div class="col-sm-6 col-md-3">
+    <div>
      <label><#LANG_CHARTS_DECIMALS#></label>
      <input type="number" min="0" max="6" class="form-control" name="ui_decimals[#ID#]" value="[#UI_DECIMALS#]" placeholder="<#LANG_DEFAULT#>">
     </div>
-   </div>
-   <div class="row" style="margin-top:8px">
-    <div class="col-sm-6 col-md-3">
+    <div>
      <label><#LANG_MIN_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_min[#ID#]" value="[#UI_MIN#]">
     </div>
-    <div class="col-sm-6 col-md-3">
+    <div>
      <label><#LANG_MAX_VALUE#></label>
      <input type="text" inputmode="decimal" class="form-control" name="ui_max[#ID#]" value="[#UI_MAX#]">
     </div>
-    <div class="col-sm-12 col-md-6">
-     <div class="checkbox" style="margin-top:25px"><label><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <#LANG_CHARTS_GRADIENT#></label>
-     <span class="help-block" style="margin:0"><small><#LANG_CHARTS_GRADIENT_HINT#></small></span></div>
+    <div class="charts-ui-wide">
+     <label><#LANG_CHARTS_GRADIENT#></label>
+     <label class="charts-ui-inline"><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <small><#LANG_CHARTS_GRADIENT_HINT#></small></label>
     </div>
    </div>
-   <div style="margin-top:8px">
-    <label><#LANG_CHARTS_ZONES#></label>
-    [#begin ZONES#]
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px">
-     <input type="checkbox" name="ui_zon[#PID#][]" value="[#Z#]"[#if ON="1"#] checked[#endif#]>
-     <#LANG_CHARTS_FROM#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:80px;display:inline-block" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
-     <#LANG_CHARTS_TO#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:80px;display:inline-block" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
-     <input type="color" class="form-control input-sm" style="width:50px;display:inline-block;padding:2px" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
-    </div>
-    [#end ZONES#]
+   <label><#LANG_CHARTS_ZONES#></label>
+   [#begin ZONES#]
+   <div class="charts-ui-zone">
+    <input type="checkbox" name="ui_zon[#PID#][]" value="[#Z#]"[#if ON="1"#] checked[#endif#]>
+    <span><#LANG_CHARTS_FROM#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+    <span><#LANG_CHARTS_TO#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+    <input type="color" class="form-control" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
    </div>
-   <div style="margin-top:8px">
-    <label><#LANG_CHARTS_RAW#></label>
-    <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
-   </div>
+   [#end ZONES#]
+   <label style="margin-top:10px"><#LANG_CHARTS_RAW#></label>
+   <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
  </div>
 </div>
 [#end PROPERTIES#]
