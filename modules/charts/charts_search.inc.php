@@ -25,6 +25,9 @@
    $total=count($res);
    for($i=0;$i<$total;$i++) {
     // some action for every record if required
+    if (substr(trim((string)$res[$i]['TYPE']), 0, 1) == '{') {
+     $res[$i]['TYPE']='';
+    }
    }
    $out['RESULT']=$res;
   }
