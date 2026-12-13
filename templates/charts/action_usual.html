@@ -129,6 +129,90 @@
   Highcharts.downloadURL(url, chart.getFilename() + '.xlsx');
   setTimeout(function () { (window.URL || window.webkitURL).revokeObjectURL(url); }, 10000);
  }
+ // large histories: draw min/max per pixel column, keep full data for zoom and export
+ function chartsDecimate(data, width, min, max) {
+  if (!Highcharts.isArray(data) || data.length <= Math.max(1000, width * 4) || !Highcharts.isArray(data[0]) || data[0].length !== 2) {
+   return data;
+  }
+  var x0 = data[0][0], span = (data[data.length - 1][0] - x0) || 1, coarse = span / width;
+  var zoomed = (typeof min === 'number' && typeof max === 'number' && max > min);
+  var fine = zoomed ? (max - min) / width : coarse;
+  var out = [], key = null, lo = null, hi = null;
+  function flush() {
+   if (!lo) return;
+   if (lo === hi) {
+    out.push(lo);
+   } else if (lo[0] <= hi[0]) {
+    out.push(lo, hi);
+   } else {
+    out.push(hi, lo);
+   }
+  }
+  for (var i = 0; i < data.length; i++) {
+   var p = data[i];
+   if (p[1] === null) {
+    flush();
+    key = null;
+    lo = hi = null;
+    out.push(p);
+    continue;
+   }
+   var inside = zoomed && p[0] >= min && p[0] <= max;
+   var k = inside ? 'i' + Math.floor((p[0] - min) / fine) : 'o' + Math.floor((p[0] - x0) / coarse);
+   if (k !== key) {
+    flush();
+    key = k;
+    lo = hi = p;
+   } else {
+    if (p[1] < lo[1]) lo = p;
+    if (p[1] > hi[1]) hi = p;
+   }
+  }
+  flush();
+  return out;
+ }
+ function chartsSetHistory(series, data) {
+  var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
+  var shown = chartsDecimate(data, chart.plotWidth, axis.userMin, axis.userMax);
+  series.chartsFull = (shown !== data) ? data : null;
+  series.chartsWindow = axis.userMin + ':' + axis.userMax;
+  series.setData(shown);
+ }
+ function chartsRedecimate(e) {
+  var chart = this.chart;
+  if (chart.chartsRedecimating) return;
+  var changed = false;
+  chart.chartsRedecimating = true;
+  var win = e.userMin + ':' + e.userMax;
+  chart.series.forEach(function (s) {
+   if (!s.chartsFull || s.chartsWindow === win) return;
+   s.chartsWindow = win;
+   s.setData(chartsDecimate(s.chartsFull, chart.plotWidth, e.userMin, e.userMax), false, false, false);
+   changed = true;
+  });
+  if (changed) chart.redraw(false);
+  chart.chartsRedecimating = false;
+ }
+ function chartsWrapExport() {
+  if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
+  window.chartsExportWrapped = true;
+  Highcharts.wrap(Highcharts.Chart.prototype, 'getDataRows', function (proceed) {
+   var shown = [];
+   this.series.forEach(function (s) {
+    if (s.chartsFull && s.options.data !== s.chartsFull) {
+     shown.push([s, s.options.data]);
+     s.options.data = s.chartsFull;
+    }
+   });
+   try {
+    return proceed.apply(this, Array.prototype.slice.call(arguments, 1));
+   } finally {
+    shown.forEach(function (item) {
+     item[0].options.data = item[1];
+    });
+   }
+  });
+ }
  // applies options set in the chart editor on top of the template config
  function chartsApplyUi(config, cu, sus) {
   cu = cu || {};
@@ -227,6 +311,11 @@
    config.legend = {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'};
   }
   config.chart = config.chart || {};
+  chartsWrapExport();
+  if (config.xAxis && !Highcharts.isArray(config.xAxis) && config.xAxis.type === 'datetime') {
+   config.xAxis.events = config.xAxis.events || {};
+   if (!config.xAxis.events.afterSetExtremes) config.xAxis.events.afterSetExtremes = chartsRedecimate;
+  }
   if (cu.ttb || cu.ttc) {
    config.tooltip = config.tooltip || {};
    if (cu.ttb) config.tooltip.backgroundColor = cu.ttb;
@@ -451,7 +540,7 @@ function requestData[#UNIQ_ID#]() {
          if (obj.RESULT=='OK') {
           var history_count=obj.HISTORY.length;
           if (history_count>0) {
-           chart<#CHARTS.UNIQ_ID#>.series[[#NUM#]].setData(obj.HISTORY);
+           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#NUM#]], obj.HISTORY);
           }
          }
         },
