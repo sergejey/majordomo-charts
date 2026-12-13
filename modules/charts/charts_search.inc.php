@@ -16,6 +16,8 @@
    $session->data['charts_qry']=$qry;
   }
   if (!$qry) $qry="1";
+  $out['IMPORTED']=(int)gr('imported') ? (int)gr('imported') : '';
+  $out['IMPORT_ERROR']=gr('import_error') ? 1 : '';
   $sortby_charts="ID DESC";
   $out['SORTBY']=$sortby_charts;
   // SEARCH RESULTS

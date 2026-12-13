@@ -146,6 +146,17 @@ class charts extends module
             }
         }
 
+        if ($this->view_mode == 'export_charts') {
+            $this->exportCharts(array((int)$this->id));
+        }
+        if ($this->view_mode == 'import_charts') {
+            $imported = 0;
+            if (isset($_FILES['charts_file']['tmp_name']) && is_uploaded_file($_FILES['charts_file']['tmp_name'])) {
+                $imported = $this->importCharts(json_decode(LoadFile($_FILES['charts_file']['tmp_name']), true));
+            }
+            $this->redirect("?data_source=charts&" . ($imported ? "imported=" . $imported : "import_error=1"));
+        }
+
         if ($this->view_mode == 'clone_charts') {
             $rec = SQLSelectOne("SELECT * FROM charts WHERE ID='" . $this->id . "'");
 
@@ -231,6 +242,7 @@ class charts extends module
         }
         $res = array();
         $res['credits'] = empty($ui['credits']) ? 0 : 1;
+        $res['export'] = empty($ui['export']) ? 0 : 1;
         $res['legend'] = $this->uiOption(isset($ui['legend']) ? $ui['legend'] : '', array('off', 'top', 'right'));
         $res['grid'] = $this->uiOption(isset($ui['grid']) ? $ui['grid'] : '', array('off', 'xy'));
         $res['dial'] = $this->uiOption(isset($ui['dial']) ? $ui['dial'] : '', array('light', 'dark'));
@@ -705,6 +717,7 @@ class charts extends module
                 $properties[$i]['UI'] = $this->uiJson($series_ui);
             }
             $chart['CHART_UI'] = $this->uiJson($chart_ui);
+            $chart['UI_EXPORT'] = $chart_ui['export'];
             if (is_array($preview)) {
                 $out['PREVIEW_QS'] = '&p_hd=' . (int)$chart['HISTORY_DEPTH'] . '&p_ht=' . (int)$chart['HISTORY_TYPE'];
             }
@@ -892,6 +905,74 @@ class charts extends module
      *
      * @access public
      */
+    function exportCharts($ids)
+    {
+        $result = array('CHARTS' => array());
+        foreach ($ids as $id) {
+            $chart = SQLSelectOne("SELECT * FROM charts WHERE ID=" . (int)$id);
+            if (!isset($chart['ID'])) continue;
+            $rec = array();
+            foreach (array('TITLE', 'SUBTITLE', 'THEME', 'HISTORY_DEPTH', 'HISTORY_TYPE', 'HIGHCHARTS_SETUP') as $k) {
+                $rec[$k] = $chart[$k];
+            }
+            $rec['UI'] = $this->parseChartUi($chart['TYPE']);
+            $rec['DATA'] = array();
+            $data = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID=" . (int)$chart['ID'] . " ORDER BY PRIORITY DESC, ID");
+            foreach ($data as $item) {
+                $series = array();
+                foreach (array('TITLE', 'TYPE', 'UNIT', 'LINKED_OBJECT', 'LINKED_PROPERTY', 'PRIORITY') as $k) {
+                    $series[$k] = $item[$k];
+                }
+                list($series['SETTINGS'], $series['UI']) = $this->splitSeriesSettings($item['SETTINGS']);
+                $rec['DATA'][] = $series;
+            }
+            $result['CHARTS'][] = $rec;
+        }
+        $name = count($result['CHARTS']) == 1 ? 'chart_' . $result['CHARTS'][0]['TITLE'] : 'charts';
+        $name = preg_replace('/[^\w\-]+/u', '_', $name) . '_' . date('Y_m_d__H_i') . '.json';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    function importCharts($data)
+    {
+        if (!is_array($data) || !isset($data['CHARTS']) || !is_array($data['CHARTS'])) {
+            return 0;
+        }
+        $series_types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
+        $themes = $this->getThemes();
+        $total = 0;
+        foreach ($data['CHARTS'] as $item) {
+            if (!is_array($item) || !isset($item['TITLE']) || trim((string)$item['TITLE']) === '') continue;
+            $rec = array();
+            $rec['TITLE'] = mb_substr(trim((string)$item['TITLE']), 0, 100);
+            $rec['SUBTITLE'] = mb_substr(isset($item['SUBTITLE']) ? (string)$item['SUBTITLE'] : '', 0, 255);
+            $rec['THEME'] = (isset($item['THEME']) && in_array($item['THEME'], $themes, true)) ? $item['THEME'] : '';
+            $rec['HISTORY_DEPTH'] = isset($item['HISTORY_DEPTH']) ? max(0, (int)$item['HISTORY_DEPTH']) : 0;
+            $rec['HISTORY_TYPE'] = (isset($item['HISTORY_TYPE']) && in_array((int)$item['HISTORY_TYPE'], array(1, 60, 1440, 10080, 44640))) ? (int)$item['HISTORY_TYPE'] : 1;
+            $rec['HIGHCHARTS_SETUP'] = isset($item['HIGHCHARTS_SETUP']) ? (string)$item['HIGHCHARTS_SETUP'] : '';
+            $rec['TYPE'] = json_encode($this->sanitizeChartUi(isset($item['UI']) ? $item['UI'] : array()));
+            $rec['ID'] = SQLInsert('charts', $rec);
+            $series_list = (isset($item['DATA']) && is_array($item['DATA'])) ? $item['DATA'] : array();
+            foreach ($series_list as $series) {
+                if (!is_array($series)) continue;
+                $srec = array('CHART_ID' => $rec['ID']);
+                $srec['TITLE'] = mb_substr(isset($series['TITLE']) ? (string)$series['TITLE'] : '', 0, 100);
+                $srec['TYPE'] = (isset($series['TYPE']) && in_array($series['TYPE'], $series_types, true)) ? $series['TYPE'] : ($rec['HISTORY_DEPTH'] ? 'spline' : 'gauge');
+                $srec['UNIT'] = mb_substr(isset($series['UNIT']) ? (string)$series['UNIT'] : '', 0, 50);
+                $srec['LINKED_OBJECT'] = mb_substr(isset($series['LINKED_OBJECT']) ? (string)$series['LINKED_OBJECT'] : '', 0, 100);
+                $srec['LINKED_PROPERTY'] = mb_substr(isset($series['LINKED_PROPERTY']) ? (string)$series['LINKED_PROPERTY'] : '', 0, 100);
+                $srec['PRIORITY'] = isset($series['PRIORITY']) ? (int)$series['PRIORITY'] : 0;
+                $srec['SETTINGS'] = $this->joinSeriesSettings(isset($series['SETTINGS']) ? (string)$series['SETTINGS'] : '', isset($series['UI']) ? $series['UI'] : array());
+                SQLInsert('charts_data', $srec);
+            }
+            $total++;
+        }
+        return $total;
+    }
+
     function search_charts(&$out)
     {
         require(DIR_MODULES . $this->name . '/charts_search.inc.php');

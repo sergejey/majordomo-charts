@@ -24,6 +24,14 @@
   document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/themes/[#THEME#].js"><\/script>');
 [#endif THEME#]
  }
+[#if UI_EXPORT="1"#]
+ if (!window.HighchartsExportIsLoaded) {
+  window.HighchartsExportIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/exporting.js"><\/script>');
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/offline-exporting.js"><\/script>');
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/export-data.js"><\/script>');
+ }
+[#endif UI_EXPORT#]
  // true when the loaded Highcharts theme has a dark chart background
  function chartsThemeIsDark() {
   if (window.chartsDialMode === 'dark') return true;
@@ -43,6 +51,31 @@
   var yAxes = Highcharts.isArray(config.yAxis) ? config.yAxis : (config.yAxis ? [config.yAxis] : []);
   config.credits = config.credits || {};
   config.credits.enabled = !!cu.credits;
+  if (cu.export && !window.chartsExportLang) {
+   window.chartsExportLang = true;
+   Highcharts.setOptions({
+    lang: {
+     contextButtonTitle: '<#LANG_CHARTS_EXPORT_MENU#>',
+     printChart: '<#LANG_CHARTS_PRINT#>',
+     downloadPNG: '<#LANG_DOWNLOAD#> PNG',
+     downloadJPEG: '<#LANG_DOWNLOAD#> JPEG',
+     downloadSVG: '<#LANG_DOWNLOAD#> SVG',
+     downloadCSV: '<#LANG_DOWNLOAD#> CSV',
+     downloadXLS: '<#LANG_DOWNLOAD#> XLS',
+     viewData: '<#LANG_CHARTS_VIEW_DATA#>',
+     hideData: '<#LANG_CHARTS_HIDE_DATA#>'
+    }
+   });
+  }
+  config.exporting = cu.export ? {
+   enabled: true,
+   fallbackToExportServer: false,
+   buttons: {
+    contextButton: {
+     menuItems: ['printChart', 'separator', 'downloadPNG', 'downloadJPEG', 'downloadSVG', 'separator', 'downloadCSV', 'downloadXLS', 'viewData']
+    }
+   }
+  } : {enabled: false};
   if (cu.legend === 'off') {
    config.legend = {enabled: false};
   } else if (cu.legend === 'top') {

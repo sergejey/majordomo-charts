@@ -1,8 +1,26 @@
 
 <!-- table charts search -->
+[#if IMPORTED!=""#]
+<div class="alert alert-success"><#LANG_CHARTS_IMPORTED#>: [#IMPORTED#]</div>
+[#endif IMPORTED#]
+[#if IMPORT_ERROR="1"#]
+<div class="alert alert-danger"><#LANG_CHARTS_IMPORT_ERROR#></div>
+[#endif IMPORT_ERROR#]
 <p>
 <a href="?view_mode=edit_charts&data_source=<#DATA_SOURCE#>" class="btn btn-default"> <#LANG_ADD#></a>
+<a href="#chartsImport" class="btn btn-default" data-toggle="collapse"><i class="glyphicon glyphicon-import"></i> <#LANG_IMPORT#></a>
 </p>
+<div class="collapse" id="chartsImport">
+ <form action="?" method="post" enctype="multipart/form-data" class="well well-sm">
+  <p><#LANG_CHARTS_IMPORT_NOTE#></p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+   <input type="file" name="charts_file" accept=".json,application/json" class="form-control" style="flex:1;min-width:200px" required>
+   <button type="submit" class="btn btn-primary"><#LANG_IMPORT#></button>
+  </div>
+  <input type="hidden" name="data_source" value="charts">
+  <input type="hidden" name="view_mode" value="import_charts">
+ </form>
+</div>
 <!-- results -->
 [#if RESULT#]
 <!-- paging -->
@@ -49,9 +67,10 @@
   [#endif#]
  </td>
  <td style="vertical-align:middle" width="1%" nowrap>
-  <div style="width:120px">
+  <div style="width:165px">
   [#if "<#ACTION#>"=="admin"#]
    <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_charts&id=[#ID#]" class="btn btn-default" title="<#LANG_EDIT#>"><i class="glyphicon glyphicon-pencil"></i></a>
+    <a href="?data_source=<#DATA_SOURCE#>&view_mode=export_charts&id=[#ID#]" class="btn btn-default" title="<#LANG_EXPORT#>"><i class="glyphicon glyphicon-export"></i></a>
     <a href="?data_source=<#DATA_SOURCE#>&view_mode=delete_charts&id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')" class="btn btn-default" title="<#LANG_DELETE#>"><i class="glyphicon glyphicon-remove"></i></a>
   [#endif ACTION#]
   </div>

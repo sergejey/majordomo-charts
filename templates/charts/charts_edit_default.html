@@ -153,6 +153,13 @@
 </div>
 
 <div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_EXPORT_MENU#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_export" value="1"[#if UI_EXPORT="1"#] checked[#endif#]> <#LANG_SHOW#></label></div>
+ </div>
+</div>
+
+<div class="form-group">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_CREDITS#>:</label>
  <div class="col-lg-4">
  <div class="checkbox"><label><input type="checkbox" name="ui_credits" value="1"[#if UI_CREDITS="1"#] checked[#endif#]> <#LANG_SHOW#></label></div>
@@ -183,6 +190,7 @@
  <a href="?data_source=<#DATA_SOURCE#>" class="btn btn-default "><#LANG_CANCEL#></a>
 
  [#if ID!=""#]
+ <a class="btn btn-default" href="?id=<#ID#>&view_mode=export_charts"><i class="glyphicon glyphicon-export"></i> <#LANG_EXPORT#></a>
  <a class="btn btn-default" href="?id=<#ID#>&view_mode=clone_charts" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')"><#LANG_MAKE_COPY#></a>
  <a class="btn btn-default" href="?view_mode=delete_charts&id=<#ID#>" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')"><#LANG_DELETE#></a>
  [#endif ID#]

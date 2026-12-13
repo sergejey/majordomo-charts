@@ -31,6 +31,7 @@
   //updating 'TYPE' (varchar)
    $rec['TYPE']=json_encode($this->sanitizeChartUi(array(
     'credits'=>gr('ui_credits'),
+    'export'=>gr('ui_export'),
     'legend'=>gr('ui_legend'),
     'grid'=>gr('ui_grid'),
     'dial'=>gr('ui_dial'),

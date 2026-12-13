@@ -40,6 +40,13 @@ $dictionary = array(
 	'CHARTS_UNSAVED'         => 'not saved',
 	'CHARTS_UPDATING'        => 'updating…',
 	'CHARTS_UNSAVED_LEAVE'   => 'Changes are not saved. Leave without saving?',
+	'CHARTS_EXPORT_MENU'     => 'Export menu on chart',
+	'CHARTS_PRINT'           => 'Print',
+	'CHARTS_VIEW_DATA'       => 'View data table',
+	'CHARTS_HIDE_DATA'       => 'Hide data table',
+	'CHARTS_IMPORTED'        => 'Charts imported',
+	'CHARTS_IMPORT_ERROR'    => 'Import failed: the file is not a charts export',
+	'CHARTS_IMPORT_NOTE'     => 'Charts export file (JSON). Charts are added as new ones. Warning: the file may contain JS code (Highcharts Setup, extra JS) that runs in the browser when the chart is shown. Import only files from trusted sources.',
 );
 
 foreach ($dictionary as $key => $value) {
