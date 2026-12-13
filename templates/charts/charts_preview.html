@@ -66,7 +66,7 @@
   <i class="glyphicon glyphicon-chevron-down charts-dock-toggle" id="chartsDockIcon"></i>
  </div>
  <div class="charts-dock-body" id="chartsDockBody">
-  <iframe id="chartsPreviewFrame" src="<#ROOTHTML#>module/charts.html?id=<#ID#>&edit_save=1&height=[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]" style="height:[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]px"></iframe>
+  <iframe id="chartsPreviewFrame" scrolling="no"></iframe>
  </div>
 </div>
 <script type="text/javascript">
@@ -78,6 +78,24 @@
  if (!form || !frame) return;
  var base = '<#ROOTHTML#>module/charts.html?id=<#ID#>';
  var savedHeight = parseInt('[#UI_HEIGHT#]', 10) || 0;
+ // the preview is drawn no taller than the dock body (max-height: 45vh), so it never scrolls
+ function fitHeight(h) {
+  return Math.min(h, Math.max(200, Math.floor(window.innerHeight * 0.45)));
+ }
+ function noScroll(f) {
+  try {
+   f.contentDocument.documentElement.style.overflow = 'hidden';
+  } catch (e) {
+  }
+ }
+ frame.addEventListener('load', function () {
+  noScroll(frame);
+ });
+ (function () {
+  var h = fitHeight(savedHeight || 400);
+  frame.style.height = h + 'px';
+  frame.src = base + '&edit_save=1&height=' + h;
+ })();
  var storeKey = 'chartsPreviewCollapsed';
  var timer = null;
  var dirty = false;
@@ -204,9 +222,11 @@
   var next = document.createElement('iframe');
   next.className = 'charts-dock-next';
   next.style.height = h + 'px';
+  next.setAttribute('scrolling', 'no');
   pending = next;
   document.getElementById('chartsDockBusy').style.display = '';
   next.addEventListener('load', function () {
+   noScroll(next);
    if (pending !== next) return;
    setTimeout(function () {
     if (pending !== next) return;
@@ -228,7 +248,7 @@
   }
   clearTimeout(timer);
   timer = setTimeout(function () {
-   var h = parseInt(val('ui_height'), 10) || savedHeight || 400;
+   var h = fitHeight(parseInt(val('ui_height'), 10) || savedHeight || 400);
    load(base + '&height=' + h + '&preview=' + encodeURIComponent(JSON.stringify(collect())), h);
   }, 400);
  }
