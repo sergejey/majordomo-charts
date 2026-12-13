@@ -14,45 +14,17 @@
 <style>
  .charts-series-table input[type=text], .charts-series-table select {
   width: 100%;
-  min-width: 70px;
+  min-width: 110px;
  }
- @media (max-width: 991px) {
-  .charts-series-table, .charts-series-table tbody, .charts-series-table tr, .charts-series-table td {
-   display: block;
-   width: 100% !important;
-  }
-  .charts-series-table tr.charts-series-head {
-   display: none;
-  }
-  .charts-series-table tr[data-chart-series] {
-   border-top: 2px solid #ddd;
-   padding-top: 6px;
-  }
-  .charts-series-table td {
-   border: 0 !important;
-   padding: 3px 0 !important;
-  }
-  .charts-series-table td[data-label]:before {
-   content: attr(data-label);
-   display: block;
-   font-weight: bold;
-  }
-  .charts-series-table td nobr {
-   display: flex;
-   align-items: center;
-   gap: 4px;
-  }
-  .charts-series-table .select2-container {
-   flex: 1;
-   width: auto !important;
-   min-width: 0;
-  }
+ .charts-series-table td {
+  position: relative;
  }
 </style>
 <div class="form-group">
 <div class="col-xs-12">
+<div class="table-responsive">
 <table class="table table-stripped charts-series-table">
- <tr class="charts-series-head">
+ <tr>
   <td><#LANG_TITLE#></td>
   <td><#LANG_UNIT#></td>
   <td><#LANG_TYPE#></td>
@@ -64,9 +36,9 @@
  </tr>
  [#begin PROPERTIES#]
  <tr data-chart-series="[#ID#]">
-  <td valign="top" data-label="<#LANG_TITLE#>"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
-  <td valign="top" data-label="<#LANG_UNIT#>"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
-  <td valign="top" data-label="<#LANG_TYPE#>"><select name="type[#ID#]">
+  <td valign="top"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
+  <td valign="top"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
+  <td valign="top"><select name="type[#ID#]">
     [#if "<#HISTORY_DEPTH#>"!="0"#]
     <option value="spline">Spline
     <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
@@ -81,16 +53,26 @@
    </select>
    </td>
   <td>
-  <a href="#" class="btn btn-default btn-sm" onClick='$("#settings_row[#ID#]").toggle();return false;'><i class="glyphicon glyphicon-cog"></i> <#LANG_SETUP#></a>
+  <a href="#" class="btn btn-default btn-sm" onClick='var p=$("#settings_row[#ID#]").toggle();if(p.is(":visible"))p[0].scrollIntoView({behavior:"smooth",block:"start"});return false;'><i class="glyphicon glyphicon-cog"></i> <#LANG_SETUP#></a>
   </td>
-  <td valign="top" data-label="<#LANG_LINKED_OBJECT#>"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
-  <td valign="top" data-label="<#LANG_LINKED_PROPERTY#>"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
+  <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
+  <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="200"#]
-  <td valign="top" data-label="<#LANG_PRIORITY#>"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
+  <td valign="top"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
   <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i></td>
  </tr>
- <tr id="settings_row[#ID#]" style="display:none">
-  <td colspan="8">
+ [#end PROPERTIES#]
+ <tr>
+  <td colspan="20">
+   <#LANG_ADD#>: <input type="text" name="title_new" value="">
+  </td>
+ </tr>
+</table>
+</div>
+[#begin PROPERTIES#]
+<div id="settings_row[#ID#]" class="panel panel-default" style="display:none">
+ <div class="panel-heading"><i class="glyphicon glyphicon-cog"></i> [#TITLE#]</div>
+ <div class="panel-body">
    <div class="row">
     <div class="col-sm-6 col-md-3">
      <label><#LANG_COLOR#></label>
@@ -133,11 +115,11 @@
    <div style="margin-top:8px">
     <label><#LANG_CHARTS_ZONES#></label>
     [#begin ZONES#]
-    <div class="form-inline" style="margin-bottom:4px">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px">
      <input type="checkbox" name="ui_zon[#PID#][]" value="[#Z#]"[#if ON="1"#] checked[#endif#]>
-     <#LANG_CHARTS_FROM#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:90px" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
-     <#LANG_CHARTS_TO#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:90px" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
-     <input type="color" class="form-control input-sm" style="width:60px" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
+     <#LANG_CHARTS_FROM#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:80px;display:inline-block" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+     <#LANG_CHARTS_TO#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:80px;display:inline-block" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+     <input type="color" class="form-control input-sm" style="width:50px;display:inline-block;padding:2px" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
     </div>
     [#end ZONES#]
    </div>
@@ -145,15 +127,9 @@
     <label><#LANG_CHARTS_RAW#></label>
     <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
    </div>
-  </td>
- </tr>
- [#end PROPERTIES#]
- <tr>
-  <td colspan="20">
-   <#LANG_ADD#>: <input type="text" name="title_new" value="">
-  </td>
- </tr>
-</table> 
+ </div>
+</div>
+[#end PROPERTIES#]
 </div>
 </div>
 <div class="form-group">
