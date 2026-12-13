@@ -44,6 +44,91 @@
   if (window.chartsDialMode === 'light') return false;
   return chartsColorIsDark(Highcharts.getOptions().chart.backgroundColor);
  }
+ // builds a real .xlsx (zip of SpreadsheetML parts, stored without compression) from the chart data
+ function chartsXlsxEscape(v) {
+  return String(v).replace(/[&<>"]/g, function (c) {
+   return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+  }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+ }
+ function chartsXlsxColumn(n) {
+  var s = '';
+  for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+ }
+ function chartsZip(files) {
+  var crcTable = chartsZip.table;
+  if (!crcTable) {
+   crcTable = chartsZip.table = [];
+   for (var n = 0; n < 256; n++) {
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[n] = c >>> 0;
+   }
+  }
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+  function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+  function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  files.forEach(function (f) {
+   var name = enc.encode(f.name), data = enc.encode(f.data), crc = 0xFFFFFFFF;
+   for (var i = 0; i < data.length; i++) crc = crcTable[(crc ^ data[i]) & 255] ^ (crc >>> 8);
+   crc = (crc ^ 0xFFFFFFFF) >>> 0;
+   var common = [].concat(u16(20), u16(0), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+   var local = new Uint8Array([].concat(u32(0x04034b50), common));
+   parts.push(local, name, data);
+   central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(offset))), name);
+   offset += local.length + name.length + data.length;
+  });
+  var size = 0;
+  central.forEach(function (p) { size += p.length; });
+  var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(size), u32(offset), u16(0)));
+  return new Blob(parts.concat(central, [end]), {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ }
+ function chartsDownloadXlsx(chart) {
+  var rows = chart.getDataRows(), xAxis = chart.xAxis && chart.xAxis[0], time = chart.time;
+  var isDate = !!(xAxis && xAxis.dateTime);
+  var sheet = [], widths = [];
+  rows.forEach(function (row, r) {
+   var cells = [];
+   row.forEach(function (v, c) {
+    var ref = chartsXlsxColumn(c) + (r + 1), cell;
+    if (r === 0) {
+     cell = '<c r="' + ref + '" t="inlineStr" s="2"><is><t>' + chartsXlsxEscape(v) + '</t></is></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    } else if (c === 0 && isDate && typeof row.x === 'number') {
+     var d = new time.Date(row.x);
+     var shown = Date.UTC(time.get('FullYear', d), time.get('Month', d), time.get('Date', d), time.get('Hours', d), time.get('Minutes', d), time.get('Seconds', d));
+     cell = '<c r="' + ref + '" s="1"><v>' + (shown / 86400000 + 25569) + '</v></c>';
+     widths[c] = Math.max(widths[c] || 0, 19);
+    } else if (typeof v === 'number' && isFinite(v)) {
+     cell = '<c r="' + ref + '"><v>' + v + '</v></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    } else if (v === null || v === undefined || v === '') {
+     cell = '';
+    } else {
+     cell = '<c r="' + ref + '" t="inlineStr"><is><t>' + chartsXlsxEscape(v) + '</t></is></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    }
+    cells.push(cell);
+   });
+   sheet.push('<row r="' + (r + 1) + '">' + cells.join('') + '</row>');
+  });
+  var cols = widths.map(function (w, i) {
+   return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(60, Math.max(10, w + 2)) + '" customWidth="1"/>';
+  }).join('');
+  var head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var ns = 'http://schemas.openxmlformats.org/';
+  var blob = chartsZip([
+   {name: '[Content_Types].xml', data: head + '<Types xmlns="' + ns + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+   {name: '_rels/.rels', data: head + '<Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+   {name: 'xl/workbook.xml', data: head + '<workbook xmlns="' + ns + 'spreadsheetml/2006/main" xmlns:r="' + ns + 'officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+   {name: 'xl/_rels/workbook.xml.rels', data: head + '<Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + ns + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+   {name: 'xl/styles.xml', data: head + '<styleSheet xmlns="' + ns + 'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
+   {name: 'xl/worksheets/sheet1.xml', data: head + '<worksheet xmlns="' + ns + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + cols + '</cols><sheetData>' + sheet.join('') + '</sheetData></worksheet>'}
+  ]);
+  var url = (window.URL || window.webkitURL).createObjectURL(blob);
+  Highcharts.downloadURL(url, chart.getFilename() + '.xlsx');
+  setTimeout(function () { (window.URL || window.webkitURL).revokeObjectURL(url); }, 10000);
+ }
  // applies options set in the chart editor on top of the template config
  function chartsApplyUi(config, cu, sus) {
   cu = cu || {};
@@ -64,6 +149,7 @@
      downloadSVG: '<#LANG_DOWNLOAD#> SVG',
      downloadCSV: '<#LANG_DOWNLOAD#> CSV',
      downloadXLS: '<#LANG_DOWNLOAD#> XLS',
+     downloadXLSX: '<#LANG_DOWNLOAD#> XLSX',
      viewData: '<#LANG_CHARTS_VIEW_DATA#>',
      hideData: '<#LANG_CHARTS_HIDE_DATA#>'
     }
@@ -72,9 +158,17 @@
   config.exporting = cu.export ? {
    enabled: true,
    fallbackToExportServer: false,
+   menuItemDefinitions: {
+    downloadXLSX: {
+     textKey: 'downloadXLSX',
+     onclick: function () {
+      chartsDownloadXlsx(this);
+     }
+    }
+   },
    buttons: {
     contextButton: {
-     menuItems: ['printChart', 'separator', 'downloadPNG', 'downloadJPEG', 'downloadSVG', 'separator', 'downloadCSV', 'downloadXLS', 'viewData']
+     menuItems: ['printChart', 'separator', 'downloadPNG', 'downloadJPEG', 'downloadSVG', 'separator', 'downloadCSV', 'downloadXLSX', 'downloadXLS', 'viewData']
     }
    }
   } : {enabled: false};
