@@ -213,6 +213,28 @@
    }
   });
  }
+ // touch screens: crosshair and tooltip follow the finger instead of jumping between points
+ function chartsIsTouch() {
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
+ }
+ function chartsTooltipX(chart, width) {
+  var x = (typeof chart.chartsPointerX === 'number') ? chart.chartsPointerX : chart.plotLeft + chart.plotWidth / 2;
+  return Math.max(chart.plotLeft, Math.min(chart.plotLeft + chart.plotWidth - width, x - width / 2));
+ }
+ function chartsFollowPointer(chart) {
+  var update = function (e) {
+   var t = e.touches && e.touches.length ? e.touches[0] : e;
+   if (typeof t.clientX !== 'number') return;
+   chart.chartsPointerX = t.clientX - chart.container.getBoundingClientRect().left;
+   var tip = chart.tooltip, label = tip && tip.label;
+   if (label && !tip.isHidden && label.width) {
+    label.attr({translateX: chartsTooltipX(chart, label.width), translateY: chart.plotTop + 4});
+   }
+  };
+  ['touchstart', 'touchmove', 'mousemove'].forEach(function (type) {
+   chart.container.addEventListener(type, update, {passive: true});
+  });
+ }
  // applies options set in the chart editor on top of the template config
  function chartsApplyUi(config, cu, sus) {
   cu = cu || {};
@@ -312,6 +334,22 @@
   }
   config.chart = config.chart || {};
   chartsWrapExport();
+  if (chartsIsTouch() && !isGauge && type !== 'pie' && config.xAxis && !Highcharts.isArray(config.xAxis)) {
+   config.xAxis.crosshair = Highcharts.merge(config.xAxis.crosshair === true ? {} : (config.xAxis.crosshair || {}), {snap: false});
+   config.tooltip = config.tooltip || {};
+   config.tooltip.animation = false;
+   if (!config.tooltip.positioner) {
+    config.tooltip.positioner = function (width) {
+     return {x: chartsTooltipX(this.chart, width), y: this.chart.plotTop + 4};
+    };
+   }
+   config.chart.events = config.chart.events || {};
+   var chartsLoad = config.chart.events.load;
+   config.chart.events.load = function (e) {
+    chartsFollowPointer(this);
+    if (chartsLoad) return chartsLoad.call(this, e);
+   };
+  }
   if (config.xAxis && !Highcharts.isArray(config.xAxis) && config.xAxis.type === 'datetime') {
    config.xAxis.events = config.xAxis.events || {};
    if (!config.xAxis.events.afterSetExtremes) config.xAxis.events.afterSetExtremes = chartsRedecimate;
