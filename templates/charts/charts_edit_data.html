@@ -25,7 +25,7 @@
   <td>&nbsp;</td>
  </tr>
  [#begin PROPERTIES#]
- <tr>
+ <tr data-chart-series="[#ID#]">
   <td valign="top"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
   <td valign="top"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
   <td valign="top"><select name="type[#ID#]">
@@ -43,15 +43,71 @@
    </select>
    </td>
   <td>
-  <a href="#" onClick='$("#settings[#ID#]").toggle();return false;'><#LANG_SHOW#></a>
-  <div id='settings[#ID#]' style="display:none">
-  <textarea name="settings[#ID#]">[#SETTINGS#]</textarea>
-  </div></td>
+  <a href="#" class="btn btn-default btn-sm" onClick='$("#settings_row[#ID#]").toggle();return false;'><i class="glyphicon glyphicon-cog"></i> <#LANG_SETUP#></a>
+  </td>
   <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
   <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="200"#]
   <td valign="top"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
   <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i></td>
+ </tr>
+ <tr id="settings_row[#ID#]" style="display:none">
+  <td colspan="8">
+   <div class="row">
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_COLOR#></label>
+     <div class="input-group">
+      <span class="input-group-addon"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#] title="<#LANG_CHARTS_CUSTOM#>"></span>
+      <input type="color" class="form-control" name="ui_color[#ID#]" value="[#UI_COLOR#]" onInput="this.form.elements['ui_color_on[#ID#]'].checked=true;">
+     </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_CHARTS_LINE_WIDTH#></label>
+     <input type="number" min="0" max="10" class="form-control" name="ui_width[#ID#]" value="[#UI_WIDTH#]" placeholder="<#LANG_DEFAULT#>">
+    </div>
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_CHARTS_MARKERS#></label>
+     <select class="form-control" name="ui_markers[#ID#]">
+      <option value=""><#LANG_DEFAULT#>
+      <option value="on"[#if UI_MARKERS="on"#] selected[#endif#]><#LANG_ON#>
+      <option value="off"[#if UI_MARKERS="off"#] selected[#endif#]><#LANG_OFF#>
+     </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_CHARTS_DECIMALS#></label>
+     <input type="number" min="0" max="6" class="form-control" name="ui_decimals[#ID#]" value="[#UI_DECIMALS#]" placeholder="<#LANG_DEFAULT#>">
+    </div>
+   </div>
+   <div class="row" style="margin-top:8px">
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_MIN_VALUE#></label>
+     <input type="text" inputmode="decimal" class="form-control" name="ui_min[#ID#]" value="[#UI_MIN#]">
+    </div>
+    <div class="col-sm-6 col-md-3">
+     <label><#LANG_MAX_VALUE#></label>
+     <input type="text" inputmode="decimal" class="form-control" name="ui_max[#ID#]" value="[#UI_MAX#]">
+    </div>
+    <div class="col-sm-12 col-md-6">
+     <div class="checkbox" style="margin-top:25px"><label><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <#LANG_CHARTS_GRADIENT#></label>
+     <span class="help-block" style="margin:0"><small><#LANG_CHARTS_GRADIENT_HINT#></small></span></div>
+    </div>
+   </div>
+   <div style="margin-top:8px">
+    <label><#LANG_CHARTS_ZONES#></label>
+    [#begin ZONES#]
+    <div class="form-inline" style="margin-bottom:4px">
+     <input type="checkbox" name="ui_zon[#PID#][]" value="[#Z#]"[#if ON="1"#] checked[#endif#]>
+     <#LANG_CHARTS_FROM#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:90px" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+     <#LANG_CHARTS_TO#> <input type="text" inputmode="decimal" class="form-control input-sm" style="width:90px" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+     <input type="color" class="form-control input-sm" style="width:60px" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
+    </div>
+    [#end ZONES#]
+   </div>
+   <div style="margin-top:8px">
+    <label><#LANG_CHARTS_RAW#></label>
+    <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
+   </div>
+  </td>
  </tr>
  [#end PROPERTIES#]
  <tr>

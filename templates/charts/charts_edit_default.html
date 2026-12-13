@@ -1,5 +1,14 @@
 
 <!-- Table 'charts' edit -->
+<script type="text/javascript">
+ function chartsSetPeriod(depth, type) {
+  var f = document.forms['frmEdit'];
+  f.elements['history_depth'].value = depth;
+  f.elements['history_type'].value = type;
+  $(f.elements['history_type']).trigger('change');
+  return false;
+ }
+</script>
 <form action="?" method="post" enctype="multipart/form-data" name="frmEdit" class="form-horizontal">
 [#if OK#]
 <div class="alert alert-success"><#LANG_DATA_SAVED#></div>
@@ -22,14 +31,14 @@
 <!-- SUBTITLE (varchar) -->
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_SUBTITLE#] style="color:red;font-weight:bold"[#endif#]>
- SUBTITLE:
+ <#LANG_CHARTS_SUBTITLE#>:
  </label>
  <div class="col-lg-4"><input type="text" class="form-control" name="subtitle" value="[#SUBTITLE#]" id="subtitle"></div>
 </div>
 
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_THEME#] style="color:red;font-weight:bold"[#endif#]>
- Design theme:
+ <#LANG_THEME#>:
  </label>
  <div class="col-lg-4">
  <select name="theme" class="form-control">
@@ -62,9 +71,91 @@
   <option value="1"><#LANG_MINUTES#>
   <option value="60"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
   <option value="1440"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
-  <option value="10080"[#if HISTORY_TYPE="10080"#] selected[#endif#]>weeks
-  <option value="44640"[#if HISTORY_TYPE="44640"#] selected[#endif#]>months
+  <option value="10080"[#if HISTORY_TYPE="10080"#] selected[#endif#]><#LANG_CHARTS_WEEKS#>
+  <option value="44640"[#if HISTORY_TYPE="44640"#] selected[#endif#]><#LANG_CHARTS_MONTHS#>
  </select>
+ <div class="btn-group btn-group-xs" style="margin-top:5px">
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(0,1);">0</button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(1,60);">1 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(6,60);">6 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(24,60);">24 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(7,1440);">7 <#LANG_CHARTS_SHORT_DAYS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(30,1440);">30 <#LANG_CHARTS_SHORT_DAYS#></button>
+ </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_group" class="form-control">
+  <option value=""><#LANG_NONE#>
+  <option value="hour"[#if UI_GROUP="hour"#] selected[#endif#]><#LANG_CHARTS_GROUP_HOUR#>
+  <option value="day"[#if UI_GROUP="day"#] selected[#endif#]><#LANG_CHARTS_GROUP_DAY#>
+  <option value="month"[#if UI_GROUP="month"#] selected[#endif#]><#LANG_CHARTS_GROUP_MONTH#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP_TYPE#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_gtype" class="form-control">
+  <option value=""><#LANG_CHARTS_AVG#>
+  <option value="min"[#if UI_GTYPE="min"#] selected[#endif#]><#LANG_MIN_VALUE#>
+  <option value="max"[#if UI_GTYPE="max"#] selected[#endif#]><#LANG_MAX_VALUE#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_HEIGHT#>:</label>
+ <div class="col-lg-4">
+ <div class="input-group">
+  <input type="number" min="100" max="2000" step="10" class="form-control" name="ui_height" value="[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+  <span class="input-group-addon">px</span>
+ </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_LEGEND#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_legend" class="form-control">
+  <option value=""><#LANG_DEFAULT#>
+  <option value="top"[#if UI_LEGEND="top"#] selected[#endif#]><#LANG_CHARTS_LEGEND_TOP#>
+  <option value="right"[#if UI_LEGEND="right"#] selected[#endif#]><#LANG_CHARTS_LEGEND_RIGHT#>
+  <option value="off"[#if UI_LEGEND="off"#] selected[#endif#]><#LANG_HIDE#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_grid" class="form-control">
+  <option value=""><#LANG_DEFAULT#>
+  <option value="xy"[#if UI_GRID="xy"#] selected[#endif#]><#LANG_CHARTS_GRID_XY#>
+  <option value="off"[#if UI_GRID="off"#] selected[#endif#]><#LANG_CHARTS_GRID_OFF#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_DIAL#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_dial" class="form-control">
+  <option value=""><#LANG_CHARTS_DIAL_AUTO#>
+  <option value="light"[#if UI_DIAL="light"#] selected[#endif#]><#LANG_CHARTS_LIGHT#>
+  <option value="dark"[#if UI_DIAL="dark"#] selected[#endif#]><#LANG_CHARTS_DARK#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_CREDITS#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_credits" value="1"[#if UI_CREDITS="1"#] checked[#endif#]> <#LANG_SHOW#></label></div>
  </div>
 </div>
 

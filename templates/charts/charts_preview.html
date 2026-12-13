@@ -1,0 +1,91 @@
+<div class="panel panel-default" style="margin-top:10px">
+ <div class="panel-heading"><#LANG_PREVIEW#></div>
+ <div class="panel-body" style="padding:5px">
+  <iframe id="chartsPreviewFrame" src="<#ROOTHTML#>module/charts.html?id=<#ID#>&edit_save=1&height=[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]" style="width:100%;border:0;height:[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#else#]400[#endif#]px"></iframe>
+  <p class="help-block" style="margin:5px"><small><#LANG_CHARTS_PREVIEW_NOTE#></small></p>
+ </div>
+</div>
+<script type="text/javascript">
+(function () {
+ var form = document.forms['frmEdit'];
+ var frame = document.getElementById('chartsPreviewFrame');
+ if (!form || !frame) return;
+ var base = '<#ROOTHTML#>module/charts.html?id=<#ID#>';
+ var savedHeight = parseInt('[#UI_HEIGHT#]', 10) || 0;
+ var timer = null;
+
+ function el(name) {
+  return form.elements[name];
+ }
+ function val(name) {
+  var e = el(name);
+  if (!e) return '';
+  if (e.type === 'checkbox') return e.checked ? 1 : 0;
+  return e.value;
+ }
+ function collect() {
+  var p = {};
+  if (el('title') && el('history_depth')) {
+   p.c = {
+    title: val('title'),
+    subtitle: val('subtitle'),
+    theme: val('theme'),
+    hd: val('history_depth'),
+    ht: val('history_type'),
+    ui: {
+     credits: val('ui_credits'),
+     legend: val('ui_legend'),
+     grid: val('ui_grid'),
+     dial: val('ui_dial'),
+     group: val('ui_group'),
+     gtype: val('ui_gtype'),
+     height: val('ui_height')
+    }
+   };
+  }
+  var rows = form.querySelectorAll('[data-chart-series]');
+  if (rows.length) {
+   p.s = {};
+   Array.prototype.forEach.call(rows, function (row) {
+    var id = row.getAttribute('data-chart-series');
+    var zones = [];
+    for (var z = 0; z < 3; z++) {
+     var on = form.querySelector('input[name="ui_zon' + id + '[]"][value="' + z + '"]');
+     if (!on || !on.checked) continue;
+     zones.push({
+      from: val('ui_zfrom' + id + '[' + z + ']'),
+      to: val('ui_zto' + id + '[' + z + ']'),
+      color: val('ui_zcolor' + id + '[' + z + ']')
+     });
+    }
+    p.s[id] = {
+     title: val('title' + id),
+     unit: val('unit' + id),
+     type: val('type' + id),
+     ui: {
+      color: val('ui_color_on' + id) ? val('ui_color' + id) : '',
+      width: val('ui_width' + id),
+      markers: val('ui_markers' + id),
+      gradient: val('ui_gradient' + id),
+      decimals: val('ui_decimals' + id),
+      min: val('ui_min' + id),
+      max: val('ui_max' + id),
+      zones: zones
+     }
+    };
+   });
+  }
+  return p;
+ }
+ function refresh() {
+  clearTimeout(timer);
+  timer = setTimeout(function () {
+   var h = parseInt(val('ui_height'), 10) || savedHeight || 400;
+   frame.style.height = h + 'px';
+   frame.src = base + '&height=' + h + '&preview=' + encodeURIComponent(JSON.stringify(collect()));
+  }, 400);
+ }
+ form.addEventListener('input', refresh);
+ form.addEventListener('change', refresh);
+})();
+</script>

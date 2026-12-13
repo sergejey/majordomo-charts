@@ -199,6 +199,170 @@ class charts extends module
         return array($depth, $type);
     }
 
+    function uiColor($v)
+    {
+        $v = trim((string)$v);
+        if (preg_match('/^#[0-9a-fA-F]{3,8}$/', $v)) {
+            return $v;
+        }
+        return '';
+    }
+
+    function uiNumber($v)
+    {
+        $v = str_replace(',', '.', trim((string)$v));
+        if ($v === '' || !is_numeric($v)) {
+            return '';
+        }
+        return (float)$v;
+    }
+
+    function uiOption($v, $allowed)
+    {
+        $v = (string)$v;
+        return in_array($v, $allowed, true) ? $v : '';
+    }
+
+    // chart level UI options, stored as JSON in charts.TYPE
+    function sanitizeChartUi($ui)
+    {
+        if (!is_array($ui)) {
+            $ui = array();
+        }
+        $res = array();
+        $res['credits'] = empty($ui['credits']) ? 0 : 1;
+        $res['legend'] = $this->uiOption(isset($ui['legend']) ? $ui['legend'] : '', array('off', 'top', 'right'));
+        $res['grid'] = $this->uiOption(isset($ui['grid']) ? $ui['grid'] : '', array('off', 'xy'));
+        $res['dial'] = $this->uiOption(isset($ui['dial']) ? $ui['dial'] : '', array('light', 'dark'));
+        $res['group'] = $this->uiOption(isset($ui['group']) ? $ui['group'] : '', array('hour', 'day', 'month'));
+        $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
+        $height = isset($ui['height']) ? (int)$ui['height'] : 0;
+        $res['height'] = ($height >= 100 && $height <= 2000) ? $height : 0;
+        return $res;
+    }
+
+    function parseChartUi($value)
+    {
+        $ui = json_decode((string)$value, true);
+        return $this->sanitizeChartUi(is_array($ui) ? $ui : array());
+    }
+
+    // series level UI options, stored as "mjdui":{...} at the end of charts_data.SETTINGS
+    function sanitizeSeriesUi($ui)
+    {
+        if (!is_array($ui)) {
+            $ui = array();
+        }
+        $res = array();
+        $res['color'] = $this->uiColor(isset($ui['color']) ? $ui['color'] : '');
+        $res['width'] = isset($ui['width']) ? max(0, min(10, (int)$ui['width'])) : 0;
+        $res['markers'] = $this->uiOption(isset($ui['markers']) ? $ui['markers'] : '', array('on', 'off'));
+        $res['gradient'] = empty($ui['gradient']) ? 0 : 1;
+        $res['decimals'] = (isset($ui['decimals']) && $ui['decimals'] !== '') ? max(0, min(6, (int)$ui['decimals'])) : '';
+        $res['min'] = $this->uiNumber(isset($ui['min']) ? $ui['min'] : '');
+        $res['max'] = $this->uiNumber(isset($ui['max']) ? $ui['max'] : '');
+        $res['zones'] = array();
+        if (isset($ui['zones']) && is_array($ui['zones'])) {
+            foreach (array_slice($ui['zones'], 0, 5) as $zone) {
+                if (!is_array($zone)) continue;
+                $z = array(
+                    'from' => $this->uiNumber(isset($zone['from']) ? $zone['from'] : ''),
+                    'to' => $this->uiNumber(isset($zone['to']) ? $zone['to'] : ''),
+                    'color' => $this->uiColor(isset($zone['color']) ? $zone['color'] : ''),
+                );
+                if ($z['color'] != '' && ($z['from'] !== '' || $z['to'] !== '')) {
+                    $res['zones'][] = $z;
+                }
+            }
+        }
+        return $res;
+    }
+
+    function splitSeriesSettings($settings)
+    {
+        $settings = (string)$settings;
+        $ui = array();
+        if (preg_match('/(^|,)\s*"mjdui"\s*:\s*(\{.*\})\s*$/s', $settings, $m)) {
+            $decoded = json_decode($m[2], true);
+            if (is_array($decoded)) {
+                $ui = $decoded;
+                $settings = rtrim(substr($settings, 0, strlen($settings) - strlen($m[0])));
+            }
+        }
+        return array(trim($settings), $this->sanitizeSeriesUi($ui));
+    }
+
+    function joinSeriesSettings($raw, $ui)
+    {
+        $raw = trim((string)$raw);
+        $ui = $this->sanitizeSeriesUi($ui);
+        $empty = $this->sanitizeSeriesUi(array());
+        if ($ui == $empty) {
+            return $raw;
+        }
+        $json = '"mjdui":' . json_encode($ui, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return $raw === '' ? $json : rtrim($raw, " \t\r\n,") . ",\n" . $json;
+    }
+
+    function uiJson($ui)
+    {
+        return json_encode($ui, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+
+    function uiText($v)
+    {
+        return trim(str_replace(array('\\', "'", '"', '<', '>', "\r", "\n"), '', (string)$v));
+    }
+
+    function getThemes()
+    {
+        $themes = array();
+        $path = ROOT . '3rdparty/highcharts/themes';
+        $files = is_dir($path) ? scandir($path) : array();
+        foreach ($files as $f) {
+            if (!preg_match('/^(.+)\.js$/', $f, $m) || substr($m[1], -4) == '.src') {
+                continue;
+            }
+            $themes[] = $m[1];
+        }
+        return $themes;
+    }
+
+    // unsaved values from the editor, used only to render the preview
+    function applyPreview(&$chart, &$properties, $preview)
+    {
+        if (!is_array($preview)) {
+            return;
+        }
+        if (isset($preview['c']) && is_array($preview['c'])) {
+            $c = $preview['c'];
+            if (isset($c['title'])) $chart['TITLE'] = $this->uiText($c['title']);
+            if (isset($c['subtitle'])) $chart['SUBTITLE'] = $this->uiText($c['subtitle']);
+            if (isset($c['theme']) && ($c['theme'] === '' || in_array($c['theme'], $this->getThemes(), true))) {
+                $chart['THEME'] = $c['theme'];
+            }
+            if (isset($c['hd'])) $chart['HISTORY_DEPTH'] = max(0, (int)$c['hd']);
+            if (isset($c['ht']) && in_array((int)$c['ht'], array(1, 60, 1440, 10080, 44640))) {
+                $chart['HISTORY_TYPE'] = (int)$c['ht'];
+            }
+            if (isset($c['ui'])) $chart['TYPE'] = json_encode($this->sanitizeChartUi($c['ui']));
+        }
+        if (isset($preview['s']) && is_array($preview['s'])) {
+            $types = array('spline', 'spline_min', 'column', 'area', 'area_stack', 'gauge', 'solidgauge', 'pie');
+            foreach ($properties as $i => $prop) {
+                if (!isset($preview['s'][$prop['ID']]) || !is_array($preview['s'][$prop['ID']])) continue;
+                $s = $preview['s'][$prop['ID']];
+                if (isset($s['title'])) $properties[$i]['TITLE'] = $this->uiText($s['title']);
+                if (isset($s['unit'])) $properties[$i]['UNIT'] = $this->uiText($s['unit']);
+                if (isset($s['type']) && in_array($s['type'], $types, true)) $properties[$i]['TYPE'] = $s['type'];
+                if (isset($s['ui'])) {
+                    list($raw, $old_ui) = $this->splitSeriesSettings($prop['SETTINGS']);
+                    $properties[$i]['SETTINGS'] = $this->joinSeriesSettings($raw, $s['ui']);
+                }
+            }
+        }
+    }
+
     /**
      * FrontEnd
      *
@@ -268,6 +432,26 @@ class charts extends module
                 echo json_encode($result);
                 return;
             }
+        }
+
+        $preview = gr('preview') ? json_decode(gr('preview'), true) : null;
+        $no_properties = array();
+        $this->applyPreview($chart, $no_properties, $preview);
+        if (gr('p_hd') !== '') {
+            $this->applyPreview($chart, $no_properties, array('c' => array('hd' => gr('p_hd'), 'ht' => gr('p_ht'))));
+        }
+
+        $chart_ui = $this->parseChartUi(isset($chart['TYPE']) ? $chart['TYPE'] : '');
+        if ($group == '' && $chart_ui['group'] != '') {
+            $group = $chart_ui['group'];
+            $out['GROUP'] = $group;
+        }
+        if (!gr('group_type') && $chart_ui['gtype'] != '') {
+            $group_type = $chart_ui['gtype'];
+            $out['GROUP_TYPE'] = $group_type;
+        }
+        if (!isset($this->height) && !gr('height') && $chart_ui['height']) {
+            $this->height = $chart_ui['height'];
         }
 
         $history_depth = $chart['HISTORY_DEPTH'];
@@ -512,6 +696,20 @@ class charts extends module
                 $properties = $res_properties;
             } else {
                 $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
+                $this->applyPreview($chart, $properties, $preview);
+            }
+
+            foreach ($properties as $i => $prop) {
+                list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
+                $properties[$i]['SETTINGS'] = $raw;
+                $properties[$i]['UI'] = $this->uiJson($series_ui);
+            }
+            $chart['CHART_UI'] = $this->uiJson($chart_ui);
+            if (is_array($preview)) {
+                $out['PREVIEW_QS'] = '&p_hd=' . (int)$chart['HISTORY_DEPTH'] . '&p_ht=' . (int)$chart['HISTORY_TYPE'];
+            }
+            if (gr('edit_save') && !is_array($preview)) {
+                $out['SAVE_CONFIG'] = 1;
             }
 
             if ($group != '') {

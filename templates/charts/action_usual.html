@@ -26,11 +26,117 @@
  }
  // true when the loaded Highcharts theme has a dark chart background
  function chartsThemeIsDark() {
+  if (window.chartsDialMode === 'dark') return true;
+  if (window.chartsDialMode === 'light') return false;
   var bg = Highcharts.getOptions().chart.backgroundColor;
   if (bg && bg.stops) bg = bg.stops[0][1];
   if (typeof bg !== 'string') return false;
   var c = Highcharts.color(bg).rgba;
   return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 128;
+ }
+ // applies options set in the chart editor on top of the template config
+ function chartsApplyUi(config, cu, sus) {
+  cu = cu || {};
+  sus = sus || [];
+  var type = (config.chart && config.chart.type) || '';
+  var isGauge = (type === 'gauge' || type === 'solidgauge');
+  var yAxes = Highcharts.isArray(config.yAxis) ? config.yAxis : (config.yAxis ? [config.yAxis] : []);
+  config.credits = config.credits || {};
+  config.credits.enabled = !!cu.credits;
+  if (cu.legend === 'off') {
+   config.legend = {enabled: false};
+  } else if (cu.legend === 'top') {
+   config.legend = {enabled: true, align: 'center', verticalAlign: 'top', layout: 'horizontal'};
+  } else if (cu.legend === 'right') {
+   config.legend = {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'};
+  }
+  if (!isGauge && type !== 'pie') {
+   if (cu.grid === 'off') {
+    yAxes.forEach(function (a) { a.gridLineWidth = 0; });
+   } else if (cu.grid === 'xy') {
+    config.xAxis = config.xAxis || {};
+    config.xAxis.gridLineWidth = 1;
+   }
+  }
+  (config.series || []).forEach(function (s, i) {
+   var su = sus[i] || {};
+   var axis = isGauge ? yAxes[i] : yAxes[(typeof s.yAxis === 'number') ? s.yAxis : 0];
+   var color = su.color || (Highcharts.getOptions().colors || [])[i % 10];
+   if (su.color) {
+    s.color = su.color;
+    if (yAxes[i]) {
+     ['labels', 'title'].forEach(function (k) {
+      if (yAxes[i][k] && yAxes[i][k].style && type !== 'solidgauge') yAxes[i][k].style.color = su.color;
+     });
+    }
+   }
+   if (su.width) s.lineWidth = su.width;
+   if (su.markers === 'on') s.marker = {enabled: true};
+   if (su.markers === 'off') s.marker = {enabled: false};
+   if (su.decimals !== '' && su.decimals !== undefined) {
+    s.tooltip = s.tooltip || {};
+    s.tooltip.valueDecimals = su.decimals;
+    if (isGauge) {
+     s.dataLabels = s.dataLabels || {};
+     var fmt = '{y:.' + su.decimals + 'f}';
+     s.dataLabels.format = s.dataLabels.format ? s.dataLabels.format.replace('{y}', fmt) : fmt;
+    }
+   }
+   if (su.gradient && (s.type === 'area' || s.type === 'areaspline') && color) {
+    var c = Highcharts.color(color);
+    s.fillColor = {
+     linearGradient: {x1: 0, y1: 0, x2: 0, y2: 1},
+     stops: [[0, c.setOpacity(0.6).get('rgba')], [1, Highcharts.color(color).setOpacity(0).get('rgba')]]
+    };
+   }
+   if (!axis) return;
+   if (su.min !== '' && su.min !== undefined) axis.min = su.min;
+   if (su.max !== '' && su.max !== undefined) axis.max = su.max;
+   var zones = su.zones || [];
+   if (!zones.length) return;
+   var lo = (axis.min !== undefined) ? axis.min : 0;
+   var hi = (axis.max !== undefined) ? axis.max : 100;
+   var bands = zones.map(function (z) {
+    return {
+     from: (z.from === '' ? lo : z.from),
+     to: (z.to === '' ? hi : z.to),
+     color: z.color
+    };
+   });
+   if (type === 'solidgauge') {
+    var span = (hi - lo) || 1;
+    var stops = [];
+    bands.forEach(function (b, n) {
+     var r1 = Math.max(0, Math.min(1, (b.from - lo) / span));
+     var r2 = Math.max(0, Math.min(1, (b.to - lo) / span));
+     if (su.gradient) {
+      stops.push([(r1 + r2) / 2, b.color]);
+     } else {
+      stops.push([r1, b.color]);
+      stops.push([Math.max(r1, r2 - 0.0001), b.color]);
+     }
+    });
+    stops.sort(function (a, b) { return a[0] - b[0]; });
+    axis.stops = stops;
+   } else {
+    if (type === 'gauge') {
+     bands.forEach(function (b) { b.thickness = 10; });
+     axis.plotBands = bands;
+    } else {
+     var sorted = bands.slice().sort(function (a, b) { return a.from - b.from; });
+     var lineZones = [];
+     sorted.forEach(function (b) {
+      lineZones.push({value: b.from});
+      lineZones.push({value: b.to, color: b.color});
+     });
+     s.zones = lineZones;
+     axis.plotBands = bands.map(function (b) {
+      return {from: b.from, to: b.to, color: Highcharts.color(b.color).setOpacity(0.12).get('rgba')};
+     });
+    }
+   }
+  });
+  return config;
  }
 </script>
 <style>
@@ -60,7 +166,7 @@
     }
 </script>
 
-[#if VIEW_MODE="edit_charts"#]
+[#if VIEW_MODE="edit_charts" || SAVE_CONFIG="1"#]
 <script type="text/javascript">
     function saveConfig(json_config, chart_id) {
         var url='<#ROOTHTML#>ajax/charts.html?op=saveJSON';
@@ -118,7 +224,7 @@ var chartUpdateTimer[#UNIQ_ID#];
 function requestData[#UNIQ_ID#]() {
  //alert('load data!');
  [#begin PROPERTIES#]
-    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#>';
+    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>';
     $.ajax({
         url: url,
         success: function(data) {
@@ -159,6 +265,9 @@ return false;
  
 $(function () {
     var config[#UNIQ_ID#] = {};
+    var chartUi[#UNIQ_ID#] = [#CHART_UI#];
+    var seriesUi[#UNIQ_ID#] = [[#begin PROPERTIES#][#UI#][#if LAST!="1"#],[#endif#][#end PROPERTIES#]];
+    window.chartsDialMode = chartUi[#UNIQ_ID#].dial || '';
 
     [#if HISTORY_DEPTH!="0"#]
      [#inc charts_history_js.html#]
@@ -166,6 +275,9 @@ $(function () {
      [#inc charts_realtime_js.html#]
     [#endif HISTORY_DEPTH#]
 
+
+    chartsApplyUi(config[#UNIQ_ID#], chartUi[#UNIQ_ID#], seriesUi[#UNIQ_ID#]);
+    window.chartsDialMode = '';
 
     var options[#UNIQ_ID#] = {};
     [#if HIGHCHARTS_SETUP!=""#]
@@ -202,7 +314,7 @@ $(function () {
 [#endif ENABLE_FULLSCREEN#]
 
 
-   [#if "<#VIEW_MODE#>"=="edit_charts"#]
+   [#if "<#VIEW_MODE#>"=="edit_charts" || "<#SAVE_CONFIG#>"=="1"#]
       saveConfig(config[#UNIQ_ID#], [#ID#]);
    [#endif#]
 });

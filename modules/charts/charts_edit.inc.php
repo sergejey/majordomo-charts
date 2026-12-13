@@ -29,8 +29,15 @@
    global $subtitle;
    $rec['SUBTITLE']=$subtitle;
   //updating 'TYPE' (varchar)
-   global $type;
-   $rec['TYPE']=$type.'';
+   $rec['TYPE']=json_encode($this->sanitizeChartUi(array(
+    'credits'=>gr('ui_credits'),
+    'legend'=>gr('ui_legend'),
+    'grid'=>gr('ui_grid'),
+    'dial'=>gr('ui_dial'),
+    'group'=>gr('ui_group'),
+    'gtype'=>gr('ui_gtype'),
+    'height'=>gr('ui_height'),
+   )));
 
    global $theme;
    $rec['THEME']=$theme.'';
@@ -89,11 +96,34 @@
       $properties[$i]['LINKED_PROPERTY']=trim(${'linked_property'.$properties[$i]['ID']});
           
       global ${'settings'.$properties[$i]['ID']};
-      $properties[$i]['SETTINGS']=trim(${'settings'.$properties[$i]['ID']});
+      $raw_settings=trim(${'settings'.$properties[$i]['ID']});
+      $pid=$properties[$i]['ID'];
+      $zones=array();
+      $zfrom=gr('ui_zfrom'.$pid);
+      $zto=gr('ui_zto'.$pid);
+      $zcolor=gr('ui_zcolor'.$pid);
+      $zon=gr('ui_zon'.$pid);
+      if (is_array($zcolor)) {
+       foreach($zcolor as $k=>$color) {
+        if (!is_array($zon) || !in_array((string)$k, $zon, true)) continue;
+        $zones[]=array('from'=>isset($zfrom[$k]) ? $zfrom[$k] : '', 'to'=>isset($zto[$k]) ? $zto[$k] : '', 'color'=>$color);
+       }
+      }
+      $series_ui=array(
+       'color'=>gr('ui_color_on'.$pid) ? gr('ui_color'.$pid) : '',
+       'width'=>gr('ui_width'.$pid),
+       'markers'=>gr('ui_markers'.$pid),
+       'gradient'=>gr('ui_gradient'.$pid),
+       'decimals'=>gr('ui_decimals'.$pid),
+       'min'=>gr('ui_min'.$pid),
+       'max'=>gr('ui_max'.$pid),
+       'zones'=>$zones,
+      );
           
-          if (!$rec['HISTORY_DEPTH'] && !preg_match('/min/is',$properties[$i]['SETTINGS'])) {
-           $properties[$i]['SETTINGS']="min:0";
+          if (!$rec['HISTORY_DEPTH'] && !preg_match('/min/is',$raw_settings) && $series_ui['min']==='') {
+           $series_ui['min']=0;
           }
+      $properties[$i]['SETTINGS']=$this->joinSeriesSettings($raw_settings, $series_ui);
 
       global ${'type'.$properties[$i]['ID']};
       $properties[$i]['TYPE']=trim(${'type'.$properties[$i]['ID']});
@@ -112,6 +142,23 @@
 
      }
      $properties[$i]['NUM']=$i;
+     list($raw_settings, $series_ui)=$this->splitSeriesSettings($properties[$i]['SETTINGS']);
+     $properties[$i]['SETTINGS']=$raw_settings;
+     $properties[$i]['UI_COLOR']=$series_ui['color'] ? $series_ui['color'] : '#7cb5ec';
+     $properties[$i]['UI_COLOR_ON']=$series_ui['color'] ? 1 : 0;
+     $properties[$i]['UI_WIDTH']=$series_ui['width'] ? $series_ui['width'] : '';
+     $properties[$i]['UI_MARKERS']=$series_ui['markers'];
+     $properties[$i]['UI_GRADIENT']=$series_ui['gradient'];
+     $properties[$i]['UI_DECIMALS']=$series_ui['decimals'];
+     $properties[$i]['UI_MIN']=$series_ui['min'];
+     $properties[$i]['UI_MAX']=$series_ui['max'];
+     $default_zones=array('#55BF3B', '#DDDF0D', '#DF5353');
+     $zones=array();
+     for($z=0;$z<3;$z++) {
+      $zone=isset($series_ui['zones'][$z]) ? $series_ui['zones'][$z] : array('from'=>'', 'to'=>'', 'color'=>$default_zones[$z]);
+      $zones[]=array('Z'=>$z, 'PID'=>$properties[$i]['ID'], 'ON'=>isset($series_ui['zones'][$z]) ? 1 : 0, 'FROM'=>$zone['from'], 'TO'=>$zone['to'], 'COLOR'=>$zone['color']);
+     }
+     $properties[$i]['ZONES']=$zones;
    }
 
    $properties[count($properties)-1]['LAST']=1;
@@ -121,6 +168,11 @@
    }
 
   }
+  $chart_ui=$this->parseChartUi(isset($rec['TYPE']) ? $rec['TYPE'] : '');
+  foreach($chart_ui as $k=>$v) {
+   $out['UI_'.strtoupper($k)]=$v;
+  }
+  if (isset($rec['TYPE'])) unset($rec['TYPE']);
   if (is_array($rec)) {
    foreach($rec as $k=>$v) {
     if ($v && !is_array($v)) {
@@ -130,16 +182,6 @@
   }
   outHash($rec, $out);
 
-  $path=ROOT.'3rdparty/highcharts/themes';
-
-  $files=scandir($path);
-  foreach($files as $f) {
-   if ($f=='.' || $f=='..') {
-    continue;
-   }
-   if (!preg_match('/^(.+)\.js$/', $f, $m) || substr($m[1], -4) == '.src') {
-    continue;
-   }
-   $f=$m[1];
+  foreach($this->getThemes() as $f) {
    $out['THEMES'][]=array('TITLE'=>$f);
   }
