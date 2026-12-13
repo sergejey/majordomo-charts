@@ -29,6 +29,8 @@
    global $subtitle;
    $rec['SUBTITLE']=$subtitle;
   //updating 'TYPE' (varchar)
+   // keep stored options when an older edit template does not post them
+   if (isset($_REQUEST['ui_legend'])) {
    $rec['TYPE']=json_encode($this->sanitizeChartUi(array(
     'credits'=>gr('ui_credits'),
     'export'=>gr('ui_export'),
@@ -39,6 +41,7 @@
     'gtype'=>gr('ui_gtype'),
     'height'=>gr('ui_height'),
    )));
+   }
 
    global $theme;
    $rec['THEME']=$theme.'';
@@ -120,9 +123,13 @@
        'max'=>gr('ui_max'.$pid),
        'zones'=>$zones,
       );
+      // keep stored options when an older edit template does not post them
+      if (!isset($_REQUEST['ui_markers'.$pid])) {
+       list($old_raw, $series_ui)=$this->splitSeriesSettings($properties[$i]['SETTINGS']);
+      }
           
           if (!$rec['HISTORY_DEPTH'] && !preg_match('/min/is',$raw_settings) && $series_ui['min']==='') {
-           $series_ui['min']=0;
+           $raw_settings=($raw_settings==='') ? 'min:0' : 'min:0,'.$raw_settings;
           }
       $properties[$i]['SETTINGS']=$this->joinSeriesSettings($raw_settings, $series_ui);
 
