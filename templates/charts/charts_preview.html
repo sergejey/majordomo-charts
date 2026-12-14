@@ -557,15 +557,121 @@
    reload();
   }, 400);
  }
- form.addEventListener('input', refresh);
- form.addEventListener('change', refresh);
- form.addEventListener('submit', function () {
-  dirty = false;
- });
- Array.prototype.forEach.call(document.querySelectorAll('.nav-tabs a'), function (a) {
-  a.addEventListener('click', function (e) {
-   if (dirty && !window.confirm('<#LANG_CHARTS_UNSAVED_LEAVE#>')) e.preventDefault();
+ function bindForm(f) {
+  f.addEventListener('input', refresh);
+  f.addEventListener('change', refresh);
+ }
+ bindForm(form);
+
+ // While the separate window is open, tabs, saving and series links work without reloading
+ // the page: the browser closes a Picture-in-Picture window together with its page and lets
+ // a page open it again only on a user's tap. The next page is fetched and only the editor
+ // area is replaced; without the separate window pages change as before.
+ function runScripts(area) {
+  var list = Array.prototype.slice.call(area.querySelectorAll('script'));
+  return list.reduce(function (chain, old) {
+   return chain.then(function () {
+    return new Promise(function (resolve) {
+     var s = document.createElement('script');
+     Array.prototype.forEach.call(old.attributes, function (a) {
+      s.setAttribute(a.name, a.value);
+     });
+     if (old.src) {
+      s.onload = s.onerror = function () {
+       resolve();
+      };
+     } else {
+      s.text = old.text;
+     }
+     old.parentNode.replaceChild(s, old);
+     if (!old.src) resolve();
+    });
+   });
+  }, Promise.resolve());
+ }
+ function softLoad(url, data, push) {
+  var area = document.getElementById('chartsEditArea');
+  document.getElementById('chartsDockBusy').style.display = '';
+  return fetch(new URL(url, window.location.href).href, {
+   method: data ? 'POST' : 'GET',
+   body: data || undefined,
+   credentials: 'same-origin'
+  }).then(function (r) {
+   return r.text().then(function (text) {
+    return {url: r.url, text: text};
+   });
+  }).then(function (res) {
+   var fresh = new DOMParser().parseFromString(res.text, 'text/html').getElementById('chartsEditArea');
+   if (!area || !fresh) {
+    // not the editor any more (for example the list of charts): an ordinary page change
+    window.location.href = res.url;
+    return;
+   }
+   area.innerHTML = fresh.innerHTML;
+   return runScripts(area).then(function () {
+    form = document.forms['frmEdit'];
+    if (!form) return;
+    bindForm(form);
+    if (el('ui_height')) savedHeight = parseInt(val('ui_height'), 10) || savedHeight;
+    dirty = false;
+    document.getElementById('chartsDockDirty').style.display = 'none';
+    if (push && res.url !== window.location.href) window.history.pushState({chartsSoft: true}, '', res.url);
+    // the saved chart, and its config stored again for the server-side image
+    lastQuery = '&edit_save=1';
+    reload();
+   });
   });
+ }
+ document.addEventListener('click', function (e) {
+  if (e.defaultPrevented || !e.target.closest) return;
+  var a = e.target.closest('a');
+  var area = document.getElementById('chartsEditArea');
+  if (!a || !area || !area.contains(a)) return;
+  var isTab = !!a.closest('.nav-tabs');
+  if (isTab && dirty && !window.confirm('<#LANG_CHARTS_UNSAVED_LEAVE#>')) {
+   e.preventDefault();
+   return;
+  }
+  if (mode !== 'pip' || a.target || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // only links to this same admin page (the core turns "?..." into "/admin.php?pd=...")
+  var to;
+  try {
+   to = new URL(a.href, window.location.href);
+  } catch (err) {
+   return;
+  }
+  if (to.origin !== window.location.origin || to.pathname !== window.location.pathname || !to.search) return;
+  e.preventDefault();
+  softLoad(to.href, null, true).catch(function () {
+   window.location.href = a.href;
+  });
+ });
+ document.addEventListener('submit', function (e) {
+  var f = e.target;
+  if (!f || f.name !== 'frmEdit' || e.defaultPrevented) return;
+  dirty = false;
+  if (mode !== 'pip' || !window.FormData) return;
+  e.preventDefault();
+  var data;
+  try {
+   data = new FormData(f, e.submitter);
+  } catch (err) {
+   data = new FormData(f);
+   if (e.submitter && e.submitter.name) data.append(e.submitter.name, e.submitter.value);
+  }
+  softLoad(f.getAttribute('action') || '?', data, false).catch(function () {
+   // the ordinary way: the browser posts the form itself
+   f.submit();
+  });
+ });
+ window.addEventListener('popstate', function (e) {
+  if (e.state && e.state.chartsSoft || mode === 'pip') {
+   if (mode === 'pip') {
+    softLoad(window.location.href, null, false);
+   } else {
+    window.location.reload();
+   }
+  }
  });
 })();
 </script>

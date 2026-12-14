@@ -13,6 +13,7 @@ Usage: <b>&#091#module name="charts"#&#093</b>
  <!-- / table charts search -->
  <!-- table charts edit -->
  [#if VIEW_MODE="edit_charts"#]
+   <div id="chartsEditArea">
    [#if ID!=""#]
    [#if TITLE!=""#]<h4>[#TITLE#]</h4>[#endif TITLE#]
 <ul class="nav nav-tabs">
@@ -31,6 +32,7 @@ Usage: <b>&#091#module name="charts"#&#093</b>
    [#if TAB="data"#]
     [#inc charts_edit_data.html#]
    [#endif TAB#]
+   </div>
 
 [#if ID!=""#]
 <hr size="1">
