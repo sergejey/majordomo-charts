@@ -213,14 +213,21 @@
    return;
   }
   if (kind === 'wind') {
-   // one stacked series per speed class: [label, share per sector...]
+   // one stacked series per speed class: [label, share per sector...];
+   // speed classes go from light to dark so that a stronger wind reads as a darker colour
+   var windColor = function (n) {
+    if (data.length < 2) return undefined;
+    var r = n / (data.length - 1);
+    return r < 0.5 ? Highcharts.color('#c6e2f7').tweenTo(Highcharts.color('#3a7bd5'), r * 2)
+     : Highcharts.color('#3a7bd5').tweenTo(Highcharts.color('#7b1fa2'), (r - 0.5) * 2);
+   };
    data.forEach(function (row, n) {
     var values = row.slice(1);
     if (chart.series[n]) {
-     if (chart.series[n].name !== row[0]) chart.series[n].update({name: row[0]}, false);
+     if (chart.series[n].name !== row[0]) chart.series[n].update({name: row[0], color: windColor(n)}, false);
      chart.series[n].setData(values, false);
     } else {
-     chart.addSeries({name: row[0], data: values}, false);
+     chart.addSeries({name: row[0], data: values, color: windColor(n)}, false);
     }
    });
    while (chart.series.length > data.length) chart.series[chart.series.length - 1].remove(false);
