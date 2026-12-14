@@ -377,6 +377,11 @@
   border: 1px solid rgba(128, 128, 128, 0.3);
   border-radius: 4px;
  }
+ /* rows stay inside the group frame (form-horizontal rows have negative margins) */
+ .charts-ui-group > .form-group {
+  margin-left: 0;
+  margin-right: 0;
+ }
  .charts-ui-group > summary {
   padding: 8px 12px;
   font-weight: bold;
@@ -396,6 +401,20 @@
  }
  .charts-ui-group .charts-ui-inline input {
   margin: 0;
+ }
+ .charts-ui-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+ }
+ .charts-ui-unit > input {
+  flex: 1 1 auto;
+  min-width: 0;
+ }
+ .charts-ui-unit > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  opacity: 0.8;
  }
  .charts-ui-group .help-block {
   margin: 4px 0 0;

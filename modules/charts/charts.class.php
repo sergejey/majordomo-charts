@@ -485,7 +485,8 @@ class charts extends module
                     $forms = explode('|', $unit);
                     $unit = end($forms);
                 }
-                $html = '<div class="input-group">' . $html . '<span class="input-group-addon">' . $esc($unit) . '</span></div>';
+                // own flex row: input-group markup differs between Bootstrap 3 and 5 themes
+                $html = '<div class="charts-ui-unit">' . $html . '<span>' . $esc($unit) . '</span></div>';
             }
             return $html;
         }

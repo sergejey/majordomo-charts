@@ -142,8 +142,19 @@
  .charts-ui-band {
   grid-template-columns: 16px auto minmax(60px, 110px) auto minmax(60px, 110px) minmax(80px, 200px) 60px;
  }
- .charts-ui .input-group-addon {
-  padding: 6px 8px;
+ .charts-ui-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+ }
+ .charts-ui-unit > input {
+  flex: 1 1 auto;
+  min-width: 0;
+ }
+ .charts-ui-unit > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  opacity: 0.8;
  }
  @media (max-width: 767px) {
   .charts-ui-band {
