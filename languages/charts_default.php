@@ -81,6 +81,9 @@ $dictionary = array(
 	'CHARTS_FONT_SERIF' => 'Serif',
 	'CHARTS_FONT_MONO' => 'Monospace',
 	'CHARTS_XY_NEED_Y' => 'Y against X needs a second series: the first series gives the X values, the next ones the Y values.',
+	'CHARTS_PIP' => 'Separate window on top',
+	'CHARTS_PIP_AWAY' => 'The preview is open in a separate window.',
+	'CHARTS_PIP_BACK' => 'Bring it back',
 );
 
 foreach ($dictionary as $key => $value) {

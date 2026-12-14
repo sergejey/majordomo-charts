@@ -57,17 +57,87 @@
   background: #222;
   border-color: #444;
  }
+ .charts-dock-pip {
+  padding: 0 4px;
+  opacity: .7;
+ }
+ .charts-dock-pip:hover {
+  opacity: 1;
+ }
+ .charts-dock-away {
+  display: none;
+  padding: 4px 10px 8px;
+  font-weight: normal;
+ }
+ .charts-dock.away .charts-dock-away {
+  display: block;
+ }
+ .charts-dock.away .charts-dock-body {
+  display: none;
+ }
+ /* floating window over the page: dragged by its head, resized by its corner */
+ .charts-dock.floating {
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 340px;
+  height: 260px;
+  min-width: 220px;
+  min-height: 140px;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  resize: both;
+  overflow: hidden;
+ }
+ .charts-dock.floating .charts-dock-head {
+  cursor: move;
+  touch-action: none;
+ }
+ .charts-dock.floating .charts-dock-body {
+  flex: 1;
+  max-height: none !important;
+  overflow: hidden;
+ }
+ .charts-dock-grip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(128, 128, 128, .6) 50%, rgba(128, 128, 128, .6) 60%, transparent 60%, transparent 70%, rgba(128, 128, 128, .6) 70%, rgba(128, 128, 128, .6) 80%, transparent 80%);
+  z-index: 2;
+ }
+ .charts-dock.floating .charts-dock-grip {
+  display: block;
+ }
+ .charts-dock.floating.collapsed .charts-dock-grip {
+  display: none;
+ }
+ .charts-dock.floating.collapsed {
+  height: auto !important;
+  min-height: 0;
+  resize: none;
+ }
 </style>
 <div class="charts-dock" id="chartsDock">
  <div class="charts-dock-head" id="chartsDockHead" title="<#LANG_CHARTS_PREVIEW_NOTE#>">
   <i class="glyphicon glyphicon-eye-open"></i> <#LANG_PREVIEW#>
   <span class="label label-warning" id="chartsDockDirty" style="display:none"><#LANG_CHARTS_UNSAVED#></span>
   <span class="label label-info" id="chartsDockBusy" style="display:none"><#LANG_CHARTS_UPDATING#></span>
-  <i class="glyphicon glyphicon-chevron-down charts-dock-toggle" id="chartsDockIcon"></i>
+  <i class="glyphicon glyphicon-new-window charts-dock-toggle charts-dock-pip" id="chartsDockPip" title="<#LANG_CHARTS_PIP#>"></i>
+  <i class="glyphicon glyphicon-chevron-down charts-dock-pip" id="chartsDockIcon"></i>
  </div>
+ <div class="charts-dock-away"><#LANG_CHARTS_PIP_AWAY#> <a href="#" id="chartsDockBack"><#LANG_CHARTS_PIP_BACK#></a></div>
  <div class="charts-dock-body" id="chartsDockBody">
   <iframe id="chartsPreviewFrame" scrolling="no"></iframe>
  </div>
+ <div class="charts-dock-grip" id="chartsDockGrip"></div>
 </div>
 <script type="text/javascript">
 (function () {
@@ -105,9 +175,16 @@
   frame.src = base + '&edit_save=1&height=' + h;
  })();
  var storeKey = 'chartsPreviewCollapsed';
+ var floatKey = 'chartsPreviewFloat';
  var timer = null;
  var dirty = false;
  var pending = null;
+ // where the preview is shown: 'dock' (bottom of the page), 'float' (window over the page)
+ // or 'pip' (separate always-on-top window, Document Picture-in-Picture)
+ var mode = 'dock';
+ var holder = body;
+ var pipWin = null;
+ var lastQuery = '';
 
  function store(value) {
   try {
@@ -119,7 +196,7 @@
  }
  function setCollapsed(collapsed) {
   dock.classList.toggle('collapsed', collapsed);
-  document.getElementById('chartsDockIcon').className = 'glyphicon charts-dock-toggle ' + (collapsed ? 'glyphicon-chevron-up' : 'glyphicon-chevron-down');
+  document.getElementById('chartsDockIcon').className = 'glyphicon charts-dock-pip ' + (collapsed ? 'glyphicon-chevron-up' : 'glyphicon-chevron-down');
   updatePadding();
   store(collapsed ? '1' : '0');
  }
@@ -127,6 +204,11 @@
  // The padding is never removed while measuring: a shorter page for a moment pulls the
  // scroll position up when the page is scrolled to its end.
  function updatePadding() {
+  if (mode !== 'dock') {
+   // a floating window or a separate one covers nothing at the end of the page
+   if (document.body.style.paddingBottom) document.body.style.paddingBottom = '';
+   return;
+  }
   var content = dock.parentNode;
   var current = parseInt(document.body.style.paddingBottom, 10) || 0;
   var docHeight = document.documentElement.scrollHeight - current;
@@ -134,7 +216,12 @@
   var need = Math.max(0, Math.ceil(contentBottom + dock.offsetHeight + 10 - docHeight));
   if (need !== current) document.body.style.paddingBottom = need ? need + 'px' : '';
  }
+ var dragMoved = false;
  document.getElementById('chartsDockHead').addEventListener('click', function () {
+  if (dragMoved) {
+   dragMoved = false;
+   return;
+  }
   setCollapsed(!dock.classList.contains('collapsed'));
  });
  window.addEventListener('resize', function () {
@@ -240,9 +327,10 @@
  // load into a hidden frame and swap when ready, so the preview does not blink
  function load(url, h) {
   if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
-  var next = document.createElement('iframe');
+  var next = holder.ownerDocument.createElement('iframe');
   next.className = 'charts-dock-next';
-  next.style.height = h + 'px';
+  // inline styles: a separate window has none of the page styles
+  next.style.cssText = 'display:block;width:100%;border:0;position:absolute;left:0;top:0;visibility:hidden;height:' + h + 'px';
   next.setAttribute('scrolling', 'no');
   pending = next;
   document.getElementById('chartsDockBusy').style.display = '';
@@ -252,16 +340,212 @@
    setTimeout(function () {
     if (pending !== next) return;
     next.className = '';
+    next.style.position = next.style.left = next.style.top = next.style.visibility = '';
     next.id = 'chartsPreviewFrame';
-    if (frame.parentNode) frame.parentNode.removeChild(frame);
+    if (frame && frame.parentNode) frame.parentNode.removeChild(frame);
     frame = next;
     pending = null;
     document.getElementById('chartsDockBusy').style.display = 'none';
+    // the new frame may be taller or shorter (after a floating or separate window)
+    updatePadding();
    }, 600);
   });
   next.src = url;
-  body.appendChild(next);
+  holder.appendChild(next);
  }
+ // the chart height for the current place of the preview
+ function previewHeight() {
+  if (mode === 'pip' && pipWin) return Math.max(120, pipWin.innerHeight);
+  if (mode === 'float') return Math.max(100, body.clientHeight);
+  return fitHeight(parseInt(val('ui_height'), 10) || savedHeight || 400);
+ }
+ function reload() {
+  var h = previewHeight();
+  load(base + '&height=' + h + lastQuery, h);
+ }
+
+ // floating window: position and size are kept in the browser
+ function floatState(value) {
+  try {
+   if (value === undefined) return JSON.parse(window.localStorage.getItem(floatKey) || 'null');
+   window.localStorage.setItem(floatKey, value === null ? '' : JSON.stringify(value));
+  } catch (e) {
+  }
+  return null;
+ }
+ function keepInView() {
+  var r = dock.getBoundingClientRect();
+  var x = Math.min(Math.max(0, r.left), Math.max(0, window.innerWidth - r.width));
+  var y = Math.min(Math.max(0, r.top), Math.max(0, window.innerHeight - 40));
+  dock.style.left = x + 'px';
+  dock.style.top = y + 'px';
+ }
+ function saveFloat() {
+  if (mode !== 'float') return;
+  var r = dock.getBoundingClientRect();
+  floatState({x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height)});
+ }
+ function setFloat(on) {
+  mode = on ? 'float' : 'dock';
+  dock.classList.toggle('floating', on);
+  if (on) {
+   var st = floatState() || {};
+   var w = Math.min(st.w || 340, window.innerWidth);
+   dock.style.width = w + 'px';
+   dock.style.height = (st.h || 260) + 'px';
+   dock.style.left = (st.x !== undefined ? st.x : window.innerWidth - w - 10) + 'px';
+   dock.style.top = (st.y !== undefined ? st.y : Math.max(0, window.innerHeight - (st.h || 260) - 10)) + 'px';
+   keepInView();
+   saveFloat();
+  } else {
+   dock.style.left = dock.style.top = dock.style.width = dock.style.height = '';
+   floatState(null);
+  }
+  updatePadding();
+  reload();
+ }
+ // drag the floating window by its head
+ (function () {
+  var head = document.getElementById('chartsDockHead');
+  var start = null;
+  head.addEventListener('pointerdown', function (e) {
+   if (mode !== 'float' || e.target.id === 'chartsDockPip') return;
+   var r = dock.getBoundingClientRect();
+   start = {x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false};
+   try {
+    head.setPointerCapture(e.pointerId);
+   } catch (err) {
+   }
+  });
+  head.addEventListener('pointermove', function (e) {
+   if (!start) return;
+   var dx = e.clientX - start.x, dy = e.clientY - start.y;
+   if (!start.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+   start.moved = true;
+   dock.style.left = (start.left + dx) + 'px';
+   dock.style.top = (start.top + dy) + 'px';
+  });
+  var end = function () {
+   if (!start) return;
+   if (start.moved) {
+    dragMoved = true;
+    keepInView();
+    saveFloat();
+   }
+   start = null;
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+ })();
+ // resize by the corner grip, with a finger too (the CSS resize handle is mouse only)
+ (function () {
+  var grip = document.getElementById('chartsDockGrip');
+  var start = null;
+  grip.addEventListener('pointerdown', function (e) {
+   var r = dock.getBoundingClientRect();
+   start = {x: e.clientX, y: e.clientY, w: r.width, h: r.height};
+   e.preventDefault();
+   try {
+    grip.setPointerCapture(e.pointerId);
+   } catch (err) {
+   }
+  });
+  grip.addEventListener('pointermove', function (e) {
+   if (!start) return;
+   var r = dock.getBoundingClientRect();
+   dock.style.width = Math.min(window.innerWidth - r.left, Math.max(220, start.w + e.clientX - start.x)) + 'px';
+   dock.style.height = Math.min(window.innerHeight - r.top, Math.max(140, start.h + e.clientY - start.y)) + 'px';
+  });
+  var end = function () {
+   start = null;
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+ })();
+ // a resized floating window redraws the chart at its new height
+ if (window.ResizeObserver) {
+  var lastSize = '';
+  var resizeTimer = null;
+  new ResizeObserver(function () {
+   if (mode !== 'float' || dock.classList.contains('collapsed')) return;
+   var size = body.clientWidth + 'x' + body.clientHeight;
+   if (size === lastSize) return;
+   lastSize = size;
+   if (frame) frame.style.height = body.clientHeight + 'px';
+   clearTimeout(resizeTimer);
+   resizeTimer = setTimeout(function () {
+    saveFloat();
+    reload();
+   }, 500);
+  }).observe(dock);
+ }
+
+ // separate window (Chrome and Edge on desktop); elsewhere the floating window is used
+ function openPip() {
+  window.documentPictureInPicture.requestWindow({width: 520, height: 360}).then(function (w) {
+   pipWin = w;
+   mode = 'pip';
+   var doc = w.document;
+   doc.title = document.title;
+   doc.body.style.margin = '0';
+   doc.body.style.position = 'relative';
+   doc.body.style.overflow = 'hidden';
+   doc.body.style.background = window.getComputedStyle(dock).backgroundColor;
+   holder = doc.body;
+   frame = null;
+   body.innerHTML = '';
+   dock.classList.add('away');
+   updatePadding();
+   reload();
+   var pipTimer = null;
+   w.addEventListener('resize', function () {
+    clearTimeout(pipTimer);
+    pipTimer = setTimeout(reload, 400);
+   });
+   w.addEventListener('pagehide', closedPip);
+  }).catch(function () {
+   setFloat(true);
+  });
+ }
+ function closedPip() {
+  if (mode !== 'pip') return;
+  pipWin = null;
+  holder = body;
+  frame = null;
+  pending = null;
+  dock.classList.remove('away');
+  mode = 'dock';
+  if (floatState()) {
+   setFloat(true);
+  } else {
+   updatePadding();
+   reload();
+  }
+ }
+ document.getElementById('chartsDockPip').addEventListener('click', function (e) {
+  e.stopPropagation();
+  if (mode === 'pip') {
+   if (pipWin) pipWin.close();
+   return;
+  }
+  if (mode === 'float') {
+   setFloat(false);
+   return;
+  }
+  if (window.documentPictureInPicture && window.documentPictureInPicture.requestWindow) {
+   openPip();
+  } else {
+   setFloat(true);
+  }
+ });
+ document.getElementById('chartsDockBack').addEventListener('click', function (e) {
+  e.preventDefault();
+  if (pipWin) pipWin.close();
+ });
+ window.addEventListener('pagehide', function () {
+  if (pipWin) pipWin.close();
+ });
+ if (floatState()) setFloat(true);
  function refresh() {
   if (!dirty) {
    dirty = true;
@@ -269,8 +553,8 @@
   }
   clearTimeout(timer);
   timer = setTimeout(function () {
-   var h = fitHeight(parseInt(val('ui_height'), 10) || savedHeight || 400);
-   load(base + '&height=' + h + '&preview=' + encodeURIComponent(JSON.stringify(collect())), h);
+   lastQuery = '&preview=' + encodeURIComponent(JSON.stringify(collect()));
+   reload();
   }, 400);
  }
  form.addEventListener('input', refresh);
