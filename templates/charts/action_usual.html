@@ -589,7 +589,10 @@
      });
     }
    }
-   if (su.width) s.lineWidth = su.width;
+   // only series drawn with a line: a heatmap or scatter would join all its points with it
+   // (a width kept from an earlier type of the series)
+   var lineTypes = ['line', 'spline', 'area', 'areaspline', 'arearange', 'areasplinerange'];
+   if (su.width && lineTypes.indexOf(s.type || type) >= 0) s.lineWidth = su.width;
    if (su.markers === 'on') s.marker = {enabled: true};
    if (su.markers === 'off') s.marker = {enabled: false};
    if (su.decimals !== '' && su.decimals !== undefined) {
