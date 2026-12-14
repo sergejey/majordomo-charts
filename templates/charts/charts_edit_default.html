@@ -155,6 +155,15 @@
  </div>
 </div>
 
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_HIDE_LABELS#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_notitle" value="1"[#if UI_NOTITLE="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_TITLE#></label></div>
+ <div class="checkbox"><label><input type="checkbox" name="ui_noatitle" value="1"[#if UI_NOATITLE="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_AXIS_TITLES#></label></div>
+ <div class="checkbox"><label><input type="checkbox" name="ui_nolabels" value="1"[#if UI_NOLABELS="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_AXIS_LABELS#></label></div>
+ </div>
+</div>
+
 <div class="form-group" data-charts-mode="history">
  <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID#>:</label>
  <div class="col-lg-4">

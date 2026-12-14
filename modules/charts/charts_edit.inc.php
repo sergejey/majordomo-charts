@@ -37,6 +37,9 @@
    $rec['UI_OPTIONS']=$this->chartUiStore(array(
     'credits'=>gr('ui_credits'),
     'export'=>gr('ui_export'),
+    'notitle'=>gr('ui_notitle'),
+    'noatitle'=>gr('ui_noatitle'),
+    'nolabels'=>gr('ui_nolabels'),
     'legend'=>gr('ui_legend'),
     'grid'=>gr('ui_grid'),
     'dial'=>gr('ui_dial'),

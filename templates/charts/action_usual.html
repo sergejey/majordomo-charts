@@ -437,6 +437,21 @@
     }
    };
   }
+  if (cu.notitle) {
+   // null text removes the title and frees its space
+   config.title = Highcharts.merge(config.title || {}, {text: null});
+   config.subtitle = Highcharts.merge(config.subtitle || {}, {text: null});
+  }
+  if (cu.noatitle || cu.nolabels) {
+   ['xAxis', 'yAxis'].forEach(function (key) {
+    var list = config[key];
+    if (!list) return;
+    (Highcharts.isArray(list) ? list : [list]).forEach(function (a) {
+     if (cu.noatitle) a.title = Highcharts.merge(a.title || {}, {text: null});
+     if (cu.nolabels) a.labels = Highcharts.merge(a.labels || {}, {enabled: false});
+    });
+   });
+  }
   if (cu.legend === 'off') {
    config.legend = {enabled: false};
   } else if (cu.legend === 'top') {

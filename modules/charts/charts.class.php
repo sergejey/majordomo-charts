@@ -250,6 +250,10 @@ class charts extends module
         $res = array();
         $res['credits'] = empty($ui['credits']) ? 0 : 1;
         $res['export'] = empty($ui['export']) ? 0 : 1;
+        // hide the chart title and subtitle, axis names, axis scale labels
+        $res['notitle'] = empty($ui['notitle']) ? 0 : 1;
+        $res['noatitle'] = empty($ui['noatitle']) ? 0 : 1;
+        $res['nolabels'] = empty($ui['nolabels']) ? 0 : 1;
         $res['legend'] = $this->uiOption(isset($ui['legend']) ? $ui['legend'] : '', array('off', 'top', 'right'));
         $res['grid'] = $this->uiOption(isset($ui['grid']) ? $ui['grid'] : '', array('off', 'xy'));
         $res['dial'] = $this->uiOption(isset($ui['dial']) ? $ui['dial'] : '', array('light', 'dark'));

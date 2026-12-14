@@ -71,6 +71,10 @@ $dictionary = array(
 	'CHARTS_TYPE_BAR' => 'Bar',
 	'CHARTS_TYPE_HINT' => 'Heatmap, state bars, wind rose and Y against X set the look of the whole chart when chosen for the first series. A heatmap draws only the first series. For a wind rose the first series is the direction in degrees, the second one is the speed (optional). For Y against X the first series gives the X values, and a point is added whenever either series changes. Consumption is counted from a growing meter. A heatmap shows days across and hours down, so it needs a period of several days.',
 	'CHARTS_COMPASS' => 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW',
+	'CHARTS_HIDE_LABELS' => 'Hide labels',
+	'CHARTS_HIDE_TITLE' => 'title and subtitle',
+	'CHARTS_HIDE_AXIS_TITLES' => 'axis names',
+	'CHARTS_HIDE_AXIS_LABELS' => 'numbers and times on axis scales',
 );
 
 foreach ($dictionary as $key => $value) {
