@@ -93,6 +93,12 @@ $dictionary = array(
 	'CHARTS_FORMAT_DAY' => '%e. %b',
 	'CHARTS_FORMAT_TIME' => '%A, %b %e, %H:%M',
 	'CHARTS_FORMAT_DATE' => '%A, %b %e, %Y',
+	'CHARTS_PLURAL_RULE' => 'one-other',
+	'CHARTS_UNIT_MINUTES' => 'minute|minutes|minutes',
+	'CHARTS_UNIT_HOURS' => 'hour|hours|hours',
+	'CHARTS_UNIT_DAYS' => 'day|days|days',
+	'CHARTS_UNIT_WEEKS' => 'week|weeks|weeks',
+	'CHARTS_UNIT_MONTHS' => 'month|months|months',
 );
 
 foreach ($dictionary as $key => $value) {

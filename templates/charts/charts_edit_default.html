@@ -14,9 +14,31 @@
    this.style.display = show ? '' : 'none';
   });
  }
+ // the unit after the number agrees with it: 1 день, 2 дня, 5 дней (forms "one|few|many")
+ function chartsPluralIndex(n) {
+  n = Math.abs(parseInt(n, 10));
+  if (isNaN(n)) return 2;
+  if ('<#LANG_CHARTS_PLURAL_RULE#>' === 'slavic') {
+   if (n % 10 === 1 && n % 100 !== 11) return 0;
+   if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 1;
+   return 2;
+  }
+  return n === 1 ? 0 : 1;
+ }
+ function chartsUnitLabels() {
+  var f = document.forms['frmEdit'];
+  if (!f || !f.elements['history_depth'] || !f.elements['history_type']) return;
+  var k = chartsPluralIndex(f.elements['history_depth'].value);
+  Array.prototype.forEach.call(f.elements['history_type'].options, function (o) {
+   var forms = (o.getAttribute('data-forms') || '').split('|');
+   if (forms.length === 3) o.text = forms[k];
+  });
+ }
  $(function () {
   chartsToggleMode();
+  chartsUnitLabels();
   $(document.forms['frmEdit']).on('input change', '[name=history_depth]', chartsToggleMode);
+  $(document.forms['frmEdit']).on('input change', '[name=history_depth]', chartsUnitLabels);
  });
  function chartsSetPeriod(depth, type) {
   var f = document.forms['frmEdit'];
@@ -32,6 +54,7 @@
   }
   f.elements['history_type'].dispatchEvent(ev);
   chartsToggleMode();
+  chartsUnitLabels();
   return false;
  }
 </script>
@@ -95,11 +118,11 @@
  <div style="display:flex;gap:6px">
  <input type="number" min="0" class="form-control" style="width:90px;flex:none" name="history_depth" value="[#HISTORY_DEPTH#]" id="history_depth">
  <select name="history_type" class="form-control" style="flex:1;min-width:0">
-  <option value="1"><#LANG_MINUTES#>
-  <option value="60"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
-  <option value="1440"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
-  <option value="10080"[#if HISTORY_TYPE="10080"#] selected[#endif#]><#LANG_CHARTS_WEEKS#>
-  <option value="44640"[#if HISTORY_TYPE="44640"#] selected[#endif#]><#LANG_CHARTS_MONTHS#>
+  <option value="1" data-forms="<#LANG_CHARTS_UNIT_MINUTES#>"><#LANG_MINUTES#>
+  <option value="60" data-forms="<#LANG_CHARTS_UNIT_HOURS#>"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
+  <option value="1440" data-forms="<#LANG_CHARTS_UNIT_DAYS#>"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
+  <option value="10080" data-forms="<#LANG_CHARTS_UNIT_WEEKS#>"[#if HISTORY_TYPE="10080"#] selected[#endif#]><#LANG_CHARTS_WEEKS#>
+  <option value="44640" data-forms="<#LANG_CHARTS_UNIT_MONTHS#>"[#if HISTORY_TYPE="44640"#] selected[#endif#]><#LANG_CHARTS_MONTHS#>
  </select>
  </div>
  <div class="btn-group btn-group-xs" style="margin-top:5px">

@@ -94,6 +94,12 @@ $dictionary = array(
 	'CHARTS_FORMAT_DAY' => '%e %b',
 	'CHARTS_FORMAT_TIME' => '%A, %e %b, %H:%M',
 	'CHARTS_FORMAT_DATE' => '%A, %e %b %Y',
+	'CHARTS_PLURAL_RULE' => 'slavic',
+	'CHARTS_UNIT_MINUTES' => 'хвилина|хвилини|хвилин',
+	'CHARTS_UNIT_HOURS' => 'година|години|годин',
+	'CHARTS_UNIT_DAYS' => 'день|дні|днів',
+	'CHARTS_UNIT_WEEKS' => 'тиждень|тижні|тижнів',
+	'CHARTS_UNIT_MONTHS' => 'місяць|місяці|місяців',
 );
 
 foreach ($dictionary as $key => $value) {
