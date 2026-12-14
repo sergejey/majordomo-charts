@@ -61,6 +61,14 @@
   padding: 0 4px;
   opacity: .7;
  }
+ /* the window button points up at the bottom of the page and down when the preview is out */
+ #chartsDockPip {
+  transition: transform .2s;
+ }
+ .charts-dock.floating #chartsDockPip,
+ .charts-dock.away #chartsDockPip {
+  transform: rotate(180deg);
+ }
  .charts-dock-pip:hover {
   opacity: 1;
  }
@@ -385,8 +393,13 @@
   var r = dock.getBoundingClientRect();
   floatState({x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height)});
  }
+ // the window button says what it does now: take the preview out or bring it back down
+ function pipButtonState() {
+  document.getElementById('chartsDockPip').title = (mode === 'dock') ? '<#LANG_CHARTS_PIP#>' : '<#LANG_CHARTS_PIP_DOCK#>';
+ }
  function setFloat(on) {
   mode = on ? 'float' : 'dock';
+  pipButtonState();
   dock.classList.toggle('floating', on);
   if (on) {
    var st = floatState() || {};
@@ -495,6 +508,7 @@
    frame = null;
    body.innerHTML = '';
    dock.classList.add('away');
+   pipButtonState();
    updatePadding();
    reload();
    var pipTimer = null;
@@ -515,6 +529,7 @@
   pending = null;
   dock.classList.remove('away');
   mode = 'dock';
+  pipButtonState();
   if (floatState()) {
    setFloat(true);
   } else {

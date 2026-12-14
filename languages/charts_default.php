@@ -99,6 +99,7 @@ $dictionary = array(
 	'CHARTS_UNIT_DAYS' => 'day|days|days',
 	'CHARTS_UNIT_WEEKS' => 'week|weeks|weeks',
 	'CHARTS_UNIT_MONTHS' => 'month|months|months',
+	'CHARTS_PIP_DOCK' => 'Back to the bottom',
 );
 
 foreach ($dictionary as $key => $value) {
