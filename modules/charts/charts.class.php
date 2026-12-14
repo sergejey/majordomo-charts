@@ -656,19 +656,19 @@ class charts extends module
 
                                 if (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') {
                                     $pre_data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
-                                    if ($history_type >= 1440) {
-                                        //day average
-                                        $range = 24 * 60 * 60;
-                                    } elseif ($history_type >= 60) {
-                                        //hour average
-                                        $range = 60 * 60;
-                                    } else {
-                                        //every minute
-                                        $range = 5 * 60;
+                                    // the interval follows the length of the period (at most 150 of them),
+                                    // not its unit: a one-day period counted in days gave a single average
+                                    $range = 604800;
+                                    foreach (array(300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800) as $candidate) {
+                                        if (($end_time - $start_time) / $candidate <= 150) {
+                                            $range = $candidate;
+                                            break;
+                                        }
                                     }
 
-                                    // buckets start after the data0 point to keep the series sorted
-                                    $start_time = (floor($start_time / $range) + 1) * $range;
+                                    // buckets start after the data0 point to keep the series sorted,
+                                    // aligned to local time like the other chart times
+                                    $start_time = (floor(($start_time + $diff) / $range) + 1) * $range - $diff;
                                     $current_time = $start_time;
                                     $avg_array = array();
                                     $data = array();

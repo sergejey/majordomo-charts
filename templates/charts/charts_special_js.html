@@ -257,7 +257,21 @@ config[#UNIQ_ID#] = {
   renderTo: 'container_[#UNIQ_ID#]',
   zoomType: 'xy',
   events: {
-   load: requestData[#UNIQ_ID#]
+   load: requestData[#UNIQ_ID#],
+   [#if SCATTER_Y_TITLE=""#]
+   // with one series there is nothing to plot against it: say what is missing
+   render: function () {
+    var c = this, width = Math.max(100, c.plotWidth - 20);
+    if (!c.chartsNote) {
+     c.chartsNote = c.renderer.text('<#LANG_CHARTS_XY_NEED_Y#>', 0, 0)
+      .css({width: width + 'px', textAlign: 'center', color: '#888', fontSize: '13px'})
+      .add();
+    }
+    c.chartsNote.css({width: width + 'px'});
+    var box = c.chartsNote.getBBox();
+    c.chartsNote.attr({x: c.plotLeft + (c.plotWidth - box.width) / 2, y: c.plotTop + c.plotHeight / 2});
+   }
+   [#endif#]
   }
  },
  accessibility: {

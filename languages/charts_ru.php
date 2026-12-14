@@ -80,6 +80,7 @@ $dictionary = array(
 	'CHARTS_FONT_CONDENSED' => 'Узкий',
 	'CHARTS_FONT_SERIF' => 'С засечками',
 	'CHARTS_FONT_MONO' => 'Моноширинный',
+	'CHARTS_XY_NEED_Y' => 'Для зависимости Y от X нужна вторая серия: первая серия даёт значения по оси X, следующие — по оси Y.',
 );
 
 foreach ($dictionary as $key => $value) {
