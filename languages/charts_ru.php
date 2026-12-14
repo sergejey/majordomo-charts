@@ -75,6 +75,11 @@ $dictionary = array(
 	'CHARTS_HIDE_TITLE' => 'заголовок и подзаголовок',
 	'CHARTS_HIDE_AXIS_TITLES' => 'названия осей',
 	'CHARTS_HIDE_AXIS_LABELS' => 'числа и время на шкалах осей',
+	'CHARTS_FONT' => 'Шрифт',
+	'CHARTS_FONT_SYSTEM' => 'Системный',
+	'CHARTS_FONT_CONDENSED' => 'Узкий',
+	'CHARTS_FONT_SERIF' => 'С засечками',
+	'CHARTS_FONT_MONO' => 'Моноширинный',
 );
 
 foreach ($dictionary as $key => $value) {

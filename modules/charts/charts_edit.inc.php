@@ -43,6 +43,7 @@
     'legend'=>gr('ui_legend'),
     'grid'=>gr('ui_grid'),
     'dial'=>gr('ui_dial'),
+    'font'=>gr('ui_font'),
     'group'=>gr('ui_group'),
     'gtype'=>gr('ui_gtype'),
     'height'=>gr('ui_height'),

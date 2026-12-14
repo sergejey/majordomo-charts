@@ -437,6 +437,58 @@
     }
    };
   }
+  var fonts = {
+   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+   sans: "Arial, Helvetica, sans-serif",
+   verdana: "Verdana, Geneva, sans-serif",
+   tahoma: "Tahoma, Verdana, sans-serif",
+   trebuchet: "'Trebuchet MS', Verdana, sans-serif",
+   condensed: "'Roboto Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif",
+   serif: "Georgia, 'Times New Roman', serif",
+   mono: "'Roboto Mono', Consolas, 'Courier New', monospace"
+  };
+  if (cu.font && fonts[cu.font]) {
+   // themes set fonts on single elements too, so every text gets the family explicitly;
+   // a theme "font" shorthand keeps its size and weight and gets the new family
+   var family = fonts[cu.font], themeOptions = Highcharts.getOptions();
+   var themeStyle = function (path) {
+    var o = themeOptions;
+    for (var n = 0; n < path.length && o; n++) o = o[path[n]];
+    return o || {};
+   };
+   var withFont = function (o, key, path) {
+    var st = {fontFamily: family}, shorthand = themeStyle(path).font;
+    if (typeof shorthand === 'string') {
+     var m = shorthand.match(/^(.*?\d[\w.%]*(?:\/\S+)?)\s+/);
+     if (m) st.font = m[1] + ' ' + family;
+    }
+    o[key] = Highcharts.merge(o[key] || {}, st);
+   };
+   config.chart = config.chart || {};
+   withFont(config.chart, 'style', ['chart', 'style']);
+   ['title', 'subtitle', 'tooltip'].forEach(function (k) {
+    config[k] = config[k] || {};
+    withFont(config[k], 'style', [k, 'style']);
+   });
+   config.legend = config.legend || {};
+   withFont(config.legend, 'itemStyle', ['legend', 'itemStyle']);
+   withFont(config.legend, 'itemHoverStyle', ['legend', 'itemHoverStyle']);
+   ['xAxis', 'yAxis', 'colorAxis'].forEach(function (key) {
+    if (!config[key]) return;
+    (Highcharts.isArray(config[key]) ? config[key] : [config[key]]).forEach(function (a) {
+     a.title = a.title || {};
+     withFont(a.title, 'style', [key, 'title', 'style']);
+     a.labels = a.labels || {};
+     withFont(a.labels, 'style', [key, 'labels', 'style']);
+    });
+   });
+   config.plotOptions = config.plotOptions || {};
+   config.plotOptions.series = config.plotOptions.series || {};
+   config.plotOptions.series.dataLabels = config.plotOptions.series.dataLabels || {};
+   withFont(config.plotOptions.series.dataLabels, 'style', ['plotOptions', 'series', 'dataLabels', 'style']);
+   config.navigation = config.navigation || {};
+   withFont(config.navigation, 'menuItemStyle', ['navigation', 'menuItemStyle']);
+  }
   if (cu.notitle) {
    // null text removes the title and frees its space
    config.title = Highcharts.merge(config.title || {}, {text: null});
@@ -452,12 +504,13 @@
     });
    });
   }
+  // the position is merged so that other legend options (font) stay
   if (cu.legend === 'off') {
-   config.legend = {enabled: false};
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: false});
   } else if (cu.legend === 'top') {
-   config.legend = {enabled: true, align: 'center', verticalAlign: 'top', layout: 'horizontal'};
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: true, align: 'center', verticalAlign: 'top', layout: 'horizontal'});
   } else if (cu.legend === 'right') {
-   config.legend = {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'};
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'});
   }
   config.chart = config.chart || {};
   chartsWrapExport();

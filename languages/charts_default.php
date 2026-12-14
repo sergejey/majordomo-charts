@@ -75,6 +75,11 @@ $dictionary = array(
 	'CHARTS_HIDE_TITLE' => 'title and subtitle',
 	'CHARTS_HIDE_AXIS_TITLES' => 'axis names',
 	'CHARTS_HIDE_AXIS_LABELS' => 'numbers and times on axis scales',
+	'CHARTS_FONT' => 'Font',
+	'CHARTS_FONT_SYSTEM' => 'System',
+	'CHARTS_FONT_CONDENSED' => 'Condensed',
+	'CHARTS_FONT_SERIF' => 'Serif',
+	'CHARTS_FONT_MONO' => 'Monospace',
 );
 
 foreach ($dictionary as $key => $value) {

@@ -257,6 +257,8 @@ class charts extends module
         $res['legend'] = $this->uiOption(isset($ui['legend']) ? $ui['legend'] : '', array('off', 'top', 'right'));
         $res['grid'] = $this->uiOption(isset($ui['grid']) ? $ui['grid'] : '', array('off', 'xy'));
         $res['dial'] = $this->uiOption(isset($ui['dial']) ? $ui['dial'] : '', array('light', 'dark'));
+        // one font for every text of the chart, chosen from fonts present on devices without downloads
+        $res['font'] = $this->uiOption(isset($ui['font']) ? $ui['font'] : '', array('system', 'sans', 'verdana', 'tahoma', 'trebuchet', 'condensed', 'serif', 'mono'));
         $res['group'] = $this->uiOption(isset($ui['group']) ? $ui['group'] : '', array('hour', 'day', 'month'));
         $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
         $height = isset($ui['height']) ? (int)$ui['height'] : 0;
