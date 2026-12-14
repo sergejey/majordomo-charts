@@ -84,6 +84,15 @@ $dictionary = array(
 	'CHARTS_PIP' => 'Отдельное окно поверх',
 	'CHARTS_PIP_AWAY' => 'Просмотр открыт в отдельном окне.',
 	'CHARTS_PIP_BACK' => 'Вернуть сюда',
+	'CHARTS_MONTHS' => 'Январь,Февраль,Март,Апрель,Май,Июнь,Июль,Август,Сентябрь,Октябрь,Ноябрь,Декабрь',
+	'CHARTS_SHORT_MONTHS' => 'янв,фев,мар,апр,май,июн,июл,авг,сен,окт,ноя,дек',
+	'CHARTS_WEEKDAYS' => 'Воскресенье,Понедельник,Вторник,Среда,Четверг,Пятница,Суббота',
+	'CHARTS_SHORT_WEEKDAYS' => 'Вс,Пн,Вт,Ср,Чт,Пт,Сб',
+	'CHARTS_RESET_ZOOM' => 'Сбросить масштаб',
+	'CHARTS_RESET_ZOOM_TITLE' => 'Вернуть масштаб 1:1',
+	'CHARTS_FORMAT_DAY' => '%e %b',
+	'CHARTS_FORMAT_TIME' => '%A, %e %b, %H:%M',
+	'CHARTS_FORMAT_DATE' => '%A, %e %b %Y',
 );
 
 foreach ($dictionary as $key => $value) {

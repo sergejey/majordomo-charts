@@ -363,6 +363,38 @@
   var yAxes = Highcharts.isArray(config.yAxis) ? config.yAxis : (config.yAxis ? [config.yAxis] : []);
   config.credits = config.credits || {};
   config.credits.enabled = !!cu.credits;
+  // month and weekday names and the reset zoom button in the language of the site (once per page)
+  if (!window.chartsDateLang) {
+   window.chartsDateLang = true;
+   var names = function (text) {
+    return text.split(',');
+   };
+   Highcharts.setOptions({
+    lang: {
+     months: names('<#LANG_CHARTS_MONTHS#>'),
+     shortMonths: names('<#LANG_CHARTS_SHORT_MONTHS#>'),
+     weekdays: names('<#LANG_CHARTS_WEEKDAYS#>'),
+     shortWeekdays: names('<#LANG_CHARTS_SHORT_WEEKDAYS#>'),
+     resetZoom: '<#LANG_CHARTS_RESET_ZOOM#>',
+     resetZoomTitle: '<#LANG_CHARTS_RESET_ZOOM_TITLE#>'
+    }
+   });
+  }
+  // the order of day and month in dates on time axes and in tooltips follows the language
+  var dayFormat = '<#LANG_CHARTS_FORMAT_DAY#>';
+  (Highcharts.isArray(config.xAxis) ? config.xAxis : (config.xAxis ? [config.xAxis] : [])).forEach(function (a) {
+   if (a.type !== 'datetime') return;
+   var f = a.dateTimeLabelFormats || {};
+   a.dateTimeLabelFormats = Highcharts.merge({day: dayFormat, week: dayFormat}, f);
+   // the history template shows days for the month level too
+   if (f.month === '%e. %b') a.dateTimeLabelFormats.month = dayFormat;
+  });
+  config.tooltip = config.tooltip || {};
+  config.tooltip.dateTimeLabelFormats = Highcharts.merge({
+   minute: '<#LANG_CHARTS_FORMAT_TIME#>',
+   hour: '<#LANG_CHARTS_FORMAT_TIME#>',
+   day: '<#LANG_CHARTS_FORMAT_DATE#>'
+  }, config.tooltip.dateTimeLabelFormats || {});
   if (cu.export && !window.chartsExportLang) {
    window.chartsExportLang = true;
    Highcharts.setOptions({

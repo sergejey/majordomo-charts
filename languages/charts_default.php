@@ -84,6 +84,15 @@ $dictionary = array(
 	'CHARTS_PIP' => 'Separate window on top',
 	'CHARTS_PIP_AWAY' => 'The preview is open in a separate window.',
 	'CHARTS_PIP_BACK' => 'Bring it back',
+	'CHARTS_MONTHS' => 'January,February,March,April,May,June,July,August,September,October,November,December',
+	'CHARTS_SHORT_MONTHS' => 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
+	'CHARTS_WEEKDAYS' => 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
+	'CHARTS_SHORT_WEEKDAYS' => 'Sun,Mon,Tue,Wed,Thu,Fri,Sat',
+	'CHARTS_RESET_ZOOM' => 'Reset zoom',
+	'CHARTS_RESET_ZOOM_TITLE' => 'Reset zoom level 1:1',
+	'CHARTS_FORMAT_DAY' => '%e. %b',
+	'CHARTS_FORMAT_TIME' => '%A, %b %e, %H:%M',
+	'CHARTS_FORMAT_DATE' => '%A, %b %e, %Y',
 );
 
 foreach ($dictionary as $key => $value) {
