@@ -136,6 +136,23 @@
  .charts-ui-zone input[type=checkbox] {
   margin: 0;
  }
+ .charts-ui-line {
+  grid-template-columns: 16px auto minmax(60px, 110px) minmax(80px, 200px) 60px;
+ }
+ .charts-ui-band {
+  grid-template-columns: 16px auto minmax(60px, 110px) auto minmax(60px, 110px) minmax(80px, 200px) 60px;
+ }
+ .charts-ui .input-group-addon {
+  padding: 6px 8px;
+ }
+ @media (max-width: 767px) {
+  .charts-ui-band {
+   grid-template-columns: 16px auto minmax(50px, 1fr) auto minmax(50px, 1fr);
+  }
+  .charts-ui-band input[type=text]:not([inputmode]) {
+   grid-column: 2 / span 3;
+  }
+ }
  @media (max-width: 767px) {
   .charts-ui-grid {
    grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -245,6 +262,37 @@
      <label><#LANG_CHARTS_GRADIENT#></label>
      <label class="charts-ui-inline"><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <small><#LANG_CHARTS_GRADIENT_HINT#></small></label>
     </div>
+    [#begin UI_FIELDS#]
+    <div class="[#if WIDE="1"#]charts-ui-wide[#endif#]" data-types="[#TYPES#]">
+     <label>[#if CHECK!="1"#][#LABEL#][#else#]&nbsp;[#endif#]</label>
+     [#CONTROL#]
+     [#if HINT!=""#]<small class="help-block">[#HINT#]</small>[#endif#]
+    </div>
+    [#end UI_FIELDS#]
+   </div>
+   <div data-types="spline spline_min line step column delta area area_stack arearange columnrange scatter">
+   <label><#LANG_CHARTS_REF_LINES#></label>
+   [#begin LINES#]
+   <div class="charts-ui-zone charts-ui-line">
+    <input type="checkbox" name="ui_lines_on[#PID#][]" value="[#N#]"[#if ON="1"#] checked[#endif#]>
+    <span>=</span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_lines_value[#PID#][[#N#]]" value="[#VALUE#]" onInput="this.form.elements['ui_lines_on[#PID#][]'][[#N#]].checked=true;">
+    <input type="text" class="form-control" name="ui_lines_label[#PID#][[#N#]]" value="[#LABEL#]" placeholder="<#LANG_CHARTS_LINE_LABEL#>">
+    <input type="color" class="form-control" name="ui_lines_color[#PID#][[#N#]]" value="[#COLOR#]">
+   </div>
+   [#end LINES#]
+   <label><#LANG_CHARTS_REF_BANDS#></label>
+   [#begin BANDS#]
+   <div class="charts-ui-zone charts-ui-band">
+    <input type="checkbox" name="ui_bands_on[#PID#][]" value="[#N#]"[#if ON="1"#] checked[#endif#]>
+    <span><#LANG_CHARTS_FROM#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_bands_from[#PID#][[#N#]]" value="[#FROM#]" onInput="this.form.elements['ui_bands_on[#PID#][]'][[#N#]].checked=true;">
+    <span><#LANG_CHARTS_TO#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_bands_to[#PID#][[#N#]]" value="[#TO#]" onInput="this.form.elements['ui_bands_on[#PID#][]'][[#N#]].checked=true;">
+    <input type="text" class="form-control" name="ui_bands_label[#PID#][[#N#]]" value="[#LABEL#]" placeholder="<#LANG_CHARTS_LINE_LABEL#>">
+    <input type="color" class="form-control" name="ui_bands_color[#PID#][[#N#]]" value="[#COLOR#]">
+   </div>
+   [#end BANDS#]
    </div>
    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge">
    <label><#LANG_CHARTS_ZONES#></label>

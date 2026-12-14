@@ -58,7 +58,7 @@
     'gs'=>gr('ui_gs'),
     'ttb'=>gr('ui_ttb_on') ? gr('ui_ttb') : '',
     'ttc'=>gr('ui_ttc_on') ? gr('ui_ttc') : '',
-   ));
+   )+$this->chartUiPosted());
    }
 
    global $theme;
@@ -140,7 +140,7 @@
        'min'=>gr('ui_min'.$pid),
        'max'=>gr('ui_max'.$pid),
        'zones'=>$zones,
-      );
+      )+$this->seriesUiPosted($pid);
       // keep stored options when an older edit template does not post them
       if (!isset($_REQUEST['ui_markers'.$pid])) {
        list($old_raw, $series_ui)=$this->splitSeriesSettings($properties[$i]['SETTINGS']);
@@ -185,6 +185,10 @@
       $zones[]=array('Z'=>$z, 'PID'=>$properties[$i]['ID'], 'ON'=>isset($series_ui['zones'][$z]) ? 1 : 0, 'FROM'=>$zone['from'], 'TO'=>$zone['to'], 'COLOR'=>$zone['color']);
      }
      $properties[$i]['ZONES']=$zones;
+     $properties[$i]['UI_FIELDS']=$this->seriesUiFieldsOut($series_ui, $properties[$i]['ID']);
+     foreach($this->seriesLinesOut($series_ui, $properties[$i]['ID']) as $k=>$rows) {
+      $properties[$i][$k]=$rows;
+     }
      // text shown in form fields: quotes and "<" must not cut the value (it would be saved cut)
      foreach (array('TITLE', 'UNIT', 'LINKED_OBJECT', 'LINKED_PROPERTY', 'SETTINGS') as $k) {
       $properties[$i][$k]=htmlspecialchars((string)$properties[$i][$k], ENT_QUOTES, 'UTF-8');
@@ -203,6 +207,15 @@
    $gauges=SQLSelectOne("SELECT COUNT(*) AS N FROM charts_data WHERE CHART_ID=".(int)$rec['ID']." AND TYPE IN ('gauge','solidgauge')");
    $out['HAS_GAUGE']=!empty($gauges['N']) ? 1 : 0;
   }
+  // option groups for special chart kinds are shown when the chart has such a series
+  $has=array('gauge'=>!empty($out['HAS_GAUGE']));
+  if (isset($rec['ID']) && $rec['ID']) {
+   $types=SQLSelect("SELECT DISTINCT TYPE FROM charts_data WHERE CHART_ID=".(int)$rec['ID']);
+   foreach($types as $t) {
+    $has[$t['TYPE']]=1;
+   }
+  }
+  $out['UI_GROUPS']=$this->chartUiGroupsOut($chart_ui, $has);
   foreach($chart_ui as $k=>$v) {
    $out['UI_'.strtoupper($k)]=$v;
   }

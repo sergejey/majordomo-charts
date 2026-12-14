@@ -371,6 +371,48 @@
  </div>
 </div>
 
+<style>
+ .charts-ui-group {
+  margin: 0 0 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 4px;
+ }
+ .charts-ui-group > summary {
+  padding: 8px 12px;
+  font-weight: bold;
+  cursor: pointer;
+ }
+ .charts-ui-group[open] > summary {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  margin-bottom: 12px;
+ }
+ .charts-ui-group .charts-ui-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0;
+  font-weight: normal;
+ }
+ .charts-ui-group .charts-ui-inline input {
+  margin: 0;
+ }
+ .charts-ui-group .help-block {
+  margin: 4px 0 0;
+ }
+</style>
+[#begin UI_GROUPS#]
+<details class="charts-ui-group"[#if MODE!=""#] data-charts-mode="[#MODE#]"[#endif#]>
+ <summary>[#TITLE#]</summary>
+ [#begin FIELDS#]
+ <div class="form-group"[#if MODE!=""#] data-charts-mode="[#MODE#]"[#endif#]>
+  <label class="col-lg-3 control-label">[#if CHECK!="1"#][#LABEL#]:[#endif#]</label>
+  <div class="col-lg-4">[#CONTROL#][#if HINT!=""#]<p class="help-block"><small>[#HINT#]</small></p>[#endif#]</div>
+ </div>
+ [#end FIELDS#]
+</details>
+[#end UI_GROUPS#]
+
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_THEME#] style="color:red;font-weight:bold"[#endif#]>
  Highcharts Setup:

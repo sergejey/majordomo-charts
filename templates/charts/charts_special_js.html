@@ -172,8 +172,9 @@ config[#UNIQ_ID#] = {
      fontWeight: 'normal',
      textOutline: 'none'
     },
-    // on/off series need no labels, other values are written on the bars
+    // on/off series need no labels, other values are written on the bars (by their names when set)
     formatter: function () {
+     if (this.point.vl !== undefined) return this.point.vl;
      return this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1);
     }
    }
@@ -187,7 +188,10 @@ config[#UNIQ_ID#] = {
    chartsNum: [#NUM#],
    pointWidth: 18,
    tooltip: {
-    pointFormat: '<span style="color:{point.color}">●</span> {series.name}: <b>{point.v} [#UNIT_JS#]</b><br/>'
+    pointFormatter: function () {
+     var text = (this.vl !== undefined) ? this.vl : Highcharts.numberFormat(this.v, -1) + ' [#UNIT_JS#]';
+     return '<span style="color:' + this.color + '">\u25CF</span> ' + this.series.name + ': <b>' + text + '</b><br/>';
+    }
    },
    data: []
   }[#if LAST!="1"#], [#endif#]
