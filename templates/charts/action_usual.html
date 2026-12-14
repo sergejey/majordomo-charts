@@ -278,6 +278,50 @@
   if (changed) chart.redraw(false);
   chart.chartsRedecimating = false;
  }
+ // the data table opens over the chart: below it (Highcharts default) it is cut off
+ // by fixed-height cards, frames and the editor preview
+ function chartsToggleTable(chart) {
+  var box = chart.renderTo;
+  var old = box.querySelector('.charts-table-overlay');
+  if (old) {
+   box.removeChild(old);
+   return;
+  }
+  if (window.getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  var colorOf = function (c) {
+   if (c && typeof c === 'object' && c.stops && c.stops.length) c = c.stops[c.stops.length - 1][1];
+   if (typeof c !== 'string' || c === 'none' || c === 'transparent') return '';
+   var rgba = Highcharts.color(c).rgba;
+   return (rgba && rgba[3] === 0) ? '' : c;
+  };
+  var page = window.getComputedStyle(document.body);
+  var bg = colorOf(chart.options.chart.backgroundColor) || colorOf(page.backgroundColor) || '#ffffff';
+  // text contrasts with the background whatever colours the theme gives its titles
+  var rgb = Highcharts.color(bg).rgba;
+  var light = !rgb || isNaN(rgb[0]) || (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 140;
+  var fg = light ? '#333333' : '#e0e0e3';
+  var o = document.createElement('div');
+  o.className = 'charts-table-overlay';
+  o.style.background = bg;
+  o.style.color = fg;
+  var close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'charts-table-close';
+  close.innerHTML = '&times;';
+  close.title = '<#LANG_CHARTS_HIDE_DATA#>';
+  close.onclick = function () {
+   chartsToggleTable(chart);
+  };
+  o.appendChild(close);
+  if (chart.getTableAST && Highcharts.AST) {
+   new Highcharts.AST([chart.getTableAST()]).addToDOM(o);
+  } else {
+   var holder = document.createElement('div');
+   holder.innerHTML = chart.getTable();
+   o.appendChild(holder);
+  }
+  box.appendChild(o);
+ }
  function chartsWrapExport() {
   if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
   window.chartsExportWrapped = true;
@@ -585,7 +629,11 @@
      downloadXLS: '<#LANG_DOWNLOAD#> XLS',
      downloadXLSX: '<#LANG_DOWNLOAD#> XLSX',
      viewData: '<#LANG_CHARTS_VIEW_DATA#>',
-     hideData: '<#LANG_CHARTS_HIDE_DATA#>'
+     hideData: '<#LANG_CHARTS_HIDE_DATA#>',
+     exportData: {
+      categoryHeader: '<#LANG_CATEGORY#>',
+      categoryDatetimeHeader: '<#LANG_DATE_TIME#>'
+     }
     }
    });
   }
@@ -597,6 +645,12 @@
      textKey: 'downloadXLSX',
      onclick: function () {
       chartsDownloadXlsx(this);
+     }
+    },
+    viewData: {
+     textKey: 'viewData',
+     onclick: function () {
+      chartsToggleTable(this);
      }
     }
    },
@@ -957,6 +1011,66 @@
         margin: 0 0 4px;
     }
     /* only charts without their own theme blend into the page */
+    .charts-table-overlay {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 20;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+        font-size: 13px;
+    }
+    .charts-table-overlay table {
+        color: inherit;
+        border-collapse: collapse;
+        margin: 0 auto 8px;
+        min-width: 60%;
+    }
+    .charts-table-overlay caption {
+        padding: 10px 40px 6px;
+        font-weight: bold;
+        text-align: center;
+        color: inherit;
+    }
+    .charts-table-overlay th,
+    .charts-table-overlay td {
+        color: inherit;
+        padding: 3px 10px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+        text-align: right;
+        white-space: nowrap;
+        font-weight: normal;
+    }
+    .charts-table-overlay thead th {
+        position: sticky;
+        top: 0;
+        font-weight: bold;
+        background: inherit;
+    }
+    .charts-table-overlay thead {
+        background: inherit;
+    }
+    .charts-table-overlay tbody th {
+        text-align: left;
+    }
+    .charts-table-close {
+        position: sticky;
+        top: 4px;
+        float: right;
+        z-index: 1;
+        margin: 4px 6px 0 0;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 4px;
+        background: rgba(128, 128, 128, 0.25);
+        color: inherit;
+        font-size: 22px;
+        line-height: 32px;
+        cursor: pointer;
+    }
     .charts-transparent .highcharts-background {
         fill: rgba(0, 0, 0, 0);
     }
