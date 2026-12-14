@@ -558,7 +558,9 @@
      stops: [[0, cu.pbg], [1, cu.pbg2]]
     } : cu.pbg;
    }
-   if (cu.grid === 'off') {
+   if (type === 'heatmap') {
+    // the cells are the grid of a heatmap: grid lines would only show through empty cells
+   } else if (cu.grid === 'off') {
     yAxes.forEach(function (a) { a.gridLineWidth = 0; });
    } else {
     var gridAxes = yAxes.slice();

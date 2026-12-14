@@ -36,12 +36,18 @@ config[#UNIQ_ID#] = {
   startOnTick: false,
   endOnTick: false,
   minPadding: 0,
-  maxPadding: 0
+  maxPadding: 0,
+  gridLineWidth: 0,
+  minorTickInterval: null,
+  minorGridLineWidth: 0
  },
  yAxis: {
   title: {
    text: ''
   },
+  gridLineWidth: 0,
+  minorTickInterval: null,
+  minorGridLineWidth: 0,
   min: 0,
   max: 23,
   reversed: true,
@@ -54,6 +60,7 @@ config[#UNIQ_ID#] = {
  },
  colorAxis: {
   reversed: false,
+  gridLineWidth: 0,
   stops: [
    [0, '#3060cf'],
    [0.5, '#fffbbc'],
@@ -67,7 +74,12 @@ config[#UNIQ_ID#] = {
  },
  tooltip: {
   headerFormat: '',
-  pointFormat: '{point.x:%e.%m}, {point.y}:00 <b>{point.value}</b>'
+  // the unit goes after the value only (a format string would add it to the hour too)
+  pointFormatter: function () {
+   var o = this.series.tooltipOptions, d = o.valueDecimals;
+   return Highcharts.dateFormat('%e.%m', this.x) + ', ' + this.y + ':00 <b>' +
+    Highcharts.numberFormat(this.value, (typeof d === 'number') ? d : -1) + (o.valueSuffix || '') + '</b>';
+  }
  },
  plotOptions: {
   heatmap: {
