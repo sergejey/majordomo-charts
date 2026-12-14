@@ -78,9 +78,17 @@
  if (!form || !frame) return;
  var base = '<#ROOTHTML#>module/charts.html?id=<#ID#>';
  var savedHeight = parseInt('[#UI_HEIGHT#]', 10) || 0;
- // the preview is drawn no taller than the dock body (max-height: 45vh), so it never scrolls
+ // the preview is drawn no taller than the dock body (max-height: 45vh), so it never scrolls.
+ // The window height is taken again only when the width changes (rotation): on phones the
+ // address bar changes the height while scrolling, and that must not resize the preview.
+ var viewWidth = window.innerWidth, viewHeight = window.innerHeight;
+ // the same fixed height limits the dock body: "vh" follows the address bar in some browsers
+ function limitBody() {
+  body.style.maxHeight = Math.max(200, Math.floor(viewHeight * 0.45)) + 'px';
+ }
+ limitBody();
  function fitHeight(h) {
-  return Math.min(h, Math.max(200, Math.floor(window.innerHeight * 0.45)));
+  return Math.min(h, Math.max(200, Math.floor(viewHeight * 0.45)));
  }
  function noScroll(f) {
   try {
@@ -115,19 +123,28 @@
   updatePadding();
   store(collapsed ? '1' : '0');
  }
- // reserve space under the page only when the dock would cover the end of the editor
+ // reserve space under the page only when the dock would cover the end of the editor.
+ // The padding is never removed while measuring: a shorter page for a moment pulls the
+ // scroll position up when the page is scrolled to its end.
  function updatePadding() {
   var content = dock.parentNode;
-  document.body.style.paddingBottom = '';
-  var docHeight = document.documentElement.scrollHeight;
+  var current = parseInt(document.body.style.paddingBottom, 10) || 0;
+  var docHeight = document.documentElement.scrollHeight - current;
   var contentBottom = content.getBoundingClientRect().bottom + window.pageYOffset;
-  var need = Math.ceil(contentBottom + dock.offsetHeight + 10 - docHeight);
-  if (need > 0) document.body.style.paddingBottom = need + 'px';
+  var need = Math.max(0, Math.ceil(contentBottom + dock.offsetHeight + 10 - docHeight));
+  if (need !== current) document.body.style.paddingBottom = need ? need + 'px' : '';
  }
  document.getElementById('chartsDockHead').addEventListener('click', function () {
   setCollapsed(!dock.classList.contains('collapsed'));
  });
- window.addEventListener('resize', updatePadding);
+ window.addEventListener('resize', function () {
+  if (window.innerWidth !== viewWidth) {
+   viewWidth = window.innerWidth;
+   viewHeight = window.innerHeight;
+   limitBody();
+  }
+  updatePadding();
+ });
  if (window.ResizeObserver) {
   new ResizeObserver(updatePadding).observe(dock.parentNode);
  }
