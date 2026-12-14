@@ -964,13 +964,51 @@ class charts extends module
                 $charts = array($chart);
             }
 
-            $out['CHARTS'] = $charts;
+            $out['CHARTS'] = $this->escapeForTemplates($charts);
 
         } else {
             $charts = SQLSelect("SELECT * FROM charts ORDER BY TITLE");
+            foreach ($charts as $k => $c) {
+                $charts[$k]['TITLE_HTML'] = htmlspecialchars($c['TITLE'], ENT_QUOTES, 'UTF-8');
+                $charts[$k]['SUBTITLE_HTML'] = htmlspecialchars((string)$c['SUBTITLE'], ENT_QUOTES, 'UTF-8');
+            }
             $out['CHARTS'] = $charts;
         }
 
+    }
+
+    // text placed inside a quoted JavaScript string in a template: quotes, backslashes, line breaks,
+    // "<", ">" and "&" are escaped, so a title or unit like O'Brien or </script> cannot break the page
+    function jsText($text)
+    {
+        $flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
+        $json = json_encode((string)$text, $flags);
+        if ($json === false) {
+            // invalid UTF-8: keep the valid part
+            $json = json_encode((string)@iconv('UTF-8', 'UTF-8//IGNORE', (string)$text), $flags);
+        }
+        if ($json === false) return '';
+        // json_encode leaves U+2028 and U+2029 as they are with JSON_UNESCAPED_UNICODE: old JS engines end a line there
+        return str_replace(array("\xe2\x80\xa8", "\xe2\x80\xa9"), array('\\u2028', '\\u2029'), substr($json, 1, -1));
+    }
+
+    // copies of titles, units and ids escaped for the places where the templates put them
+    function escapeForTemplates($charts)
+    {
+        foreach ($charts as $k => $chart) {
+            foreach (array('TITLE', 'SUBTITLE', 'SCATTER_X_TITLE', 'SCATTER_X_UNIT', 'SCATTER_Y_TITLE', 'SCATTER_Y_UNIT') as $key) {
+                $charts[$k][$key . '_JS'] = $this->jsText(isset($chart[$key]) ? $chart[$key] : '');
+            }
+            if (!isset($chart['PROPERTIES']) || !is_array($chart['PROPERTIES'])) continue;
+            foreach ($chart['PROPERTIES'] as $i => $prop) {
+                $charts[$k]['PROPERTIES'][$i]['TITLE_JS'] = $this->jsText(isset($prop['TITLE']) ? $prop['TITLE'] : '');
+                $charts[$k]['PROPERTIES'][$i]['UNIT_JS'] = $this->jsText(isset($prop['UNIT']) ? $prop['UNIT'] : '');
+                // ids of the id=config mode come from the address: they go into a URL inside a JS string
+                $charts[$k]['PROPERTIES'][$i]['ID_URL'] = rawurlencode(isset($prop['ID']) ? $prop['ID'] : '');
+                $charts[$k]['PROPERTIES'][$i]['PAIR_URL'] = rawurlencode(isset($prop['PAIR']) ? $prop['PAIR'] : '');
+            }
+        }
+        return $charts;
     }
 
     // every series type the editor offers

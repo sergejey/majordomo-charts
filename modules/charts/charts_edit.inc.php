@@ -185,6 +185,10 @@
       $zones[]=array('Z'=>$z, 'PID'=>$properties[$i]['ID'], 'ON'=>isset($series_ui['zones'][$z]) ? 1 : 0, 'FROM'=>$zone['from'], 'TO'=>$zone['to'], 'COLOR'=>$zone['color']);
      }
      $properties[$i]['ZONES']=$zones;
+     // text shown in form fields: quotes and "<" must not cut the value (it would be saved cut)
+     foreach (array('TITLE', 'UNIT', 'LINKED_OBJECT', 'LINKED_PROPERTY', 'SETTINGS') as $k) {
+      $properties[$i][$k]=htmlspecialchars((string)$properties[$i][$k], ENT_QUOTES, 'UTF-8');
+     }
    }
 
    $properties[count($properties)-1]['LAST']=1;

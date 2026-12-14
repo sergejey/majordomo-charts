@@ -12,11 +12,11 @@ config[#UNIQ_ID#] = {
   enabled: false
  },
  title: {
-  text: '[#TITLE#]'
+  text: '[#TITLE_JS#]'
  },
  [#if SUBTITLE!=""#]
  subtitle: {
-  text: '[#SUBTITLE#]'
+  text: '[#SUBTITLE_JS#]'
  },
  [#endif#]
  xAxis: {
@@ -100,13 +100,13 @@ config[#UNIQ_ID#] = {
  series: [
  [#begin PROPERTIES#][#if SIDX!=""#]
   {
-   name: '[#TITLE#]',
+   name: '[#TITLE_JS#]',
    type: 'heatmap',
    chartsNum: [#NUM#],
    colsize: 24 * 3600 * 1000,
    borderWidth: 0,
    tooltip: {
-    valueSuffix: ' [#UNIT#]'
+    valueSuffix: ' [#UNIT_JS#]'
    },
    data: []
   }
@@ -129,11 +129,11 @@ config[#UNIQ_ID#] = {
   enabled: false
  },
  title: {
-  text: '[#TITLE#]'
+  text: '[#TITLE_JS#]'
  },
  [#if SUBTITLE!=""#]
  subtitle: {
-  text: '[#SUBTITLE#]'
+  text: '[#SUBTITLE_JS#]'
  },
  [#endif#]
  xAxis: {
@@ -146,7 +146,7 @@ config[#UNIQ_ID#] = {
   reversed: true,
   min: 0,
   max: [#STATES_MAX#],
-  categories: [[#begin PROPERTIES#]'[#TITLE#]'[#if LAST!="1"#], [#endif#][#end PROPERTIES#]]
+  categories: [[#begin PROPERTIES#]'[#TITLE_JS#]'[#if LAST!="1"#], [#endif#][#end PROPERTIES#]]
  },
  legend: {
   enabled: false
@@ -179,12 +179,12 @@ config[#UNIQ_ID#] = {
  series: [
  [#begin PROPERTIES#]
   {
-   name: '[#TITLE#]',
+   name: '[#TITLE_JS#]',
    type: 'xrange',
    chartsNum: [#NUM#],
    pointWidth: 18,
    tooltip: {
-    pointFormat: '<span style="color:{point.color}">●</span> {series.name}: <b>{point.v} [#UNIT#]</b><br/>'
+    pointFormat: '<span style="color:{point.color}">●</span> {series.name}: <b>{point.v} [#UNIT_JS#]</b><br/>'
    },
    data: []
   }[#if LAST!="1"#], [#endif#]
@@ -207,11 +207,11 @@ config[#UNIQ_ID#] = {
   enabled: false
  },
  title: {
-  text: '[#TITLE#]'
+  text: '[#TITLE_JS#]'
  },
  [#if SUBTITLE!=""#]
  subtitle: {
-  text: '[#SUBTITLE#]'
+  text: '[#SUBTITLE_JS#]'
  },
  [#endif#]
  pane: {
@@ -253,7 +253,7 @@ config[#UNIQ_ID#] = {
  series: [
  [#begin PROPERTIES#][#if SIDX!=""#]
   {
-   name: '[#TITLE#]',
+   name: '[#TITLE_JS#]',
    chartsNum: -1,
    data: []
   }
@@ -290,21 +290,21 @@ config[#UNIQ_ID#] = {
   enabled: false
  },
  title: {
-  text: '[#TITLE#]'
+  text: '[#TITLE_JS#]'
  },
  [#if SUBTITLE!=""#]
  subtitle: {
-  text: '[#SUBTITLE#]'
+  text: '[#SUBTITLE_JS#]'
  },
  [#endif#]
  xAxis: {
   minPadding: 0.05,
   maxPadding: 0.05,
   title: {
-   text: '[#SCATTER_X_TITLE#]'
+   text: '[#SCATTER_X_TITLE_JS#]'
   },
   labels: {
-   format: '{value} [#SCATTER_X_UNIT#]'
+   format: '{value} [#SCATTER_X_UNIT_JS#]'
   },
   gridLineWidth: 1
  },
@@ -312,17 +312,17 @@ config[#UNIQ_ID#] = {
   minPadding: 0.05,
   maxPadding: 0.05,
   title: {
-   text: '[#SCATTER_Y_TITLE#]'
+   text: '[#SCATTER_Y_TITLE_JS#]'
   },
   labels: {
-   format: '{value} [#SCATTER_Y_UNIT#]'
+   format: '{value} [#SCATTER_Y_UNIT_JS#]'
   }
  },
  tooltip: {
   headerFormat: '<b>{series.name}</b><br/>',
   pointFormatter: function () {
    var y = Highcharts.numberFormat(this.y, -1) + (this.series.tooltipOptions.valueSuffix || '');
-   return Highcharts.numberFormat(this.x, -1) + ' [#SCATTER_X_UNIT#] : <b>' + y + '</b>' + (this.count > 1 ? ' \u00D7' + this.count : '');
+   return Highcharts.numberFormat(this.x, -1) + ' [#SCATTER_X_UNIT_JS#] : <b>' + y + '</b>' + (this.count > 1 ? ' \u00D7' + this.count : '');
   }
  },
  plotOptions: {
@@ -338,11 +338,11 @@ config[#UNIQ_ID#] = {
  series: [
  [#begin PROPERTIES#][#if SIDX!=""#][#if SIDX!="0"#],[#endif#]
   {
-   name: '[#TITLE#]',
+   name: '[#TITLE_JS#]',
    type: 'scatter',
    chartsNum: [#NUM#],
    tooltip: {
-    valueSuffix: ' [#UNIT#]'
+    valueSuffix: ' [#UNIT_JS#]'
    },
    data: []
   }

@@ -17,12 +17,12 @@ accessibility: {
 },
 
 title: {
- text: '[#TITLE#]'
+ text: '[#TITLE_JS#]'
 },
 
 [#if SUBTITLE!=""#]
 subtitle: {
- text: '<#SUBTITLE#>'
+ text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -83,14 +83,14 @@ yAxis: [
 {
 [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
 labels: {
-format: '{value} [#UNIT#]',
+format: '{value} [#UNIT_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 },
 rotation: 'auto'
 },
 title: {
-text: '[#TITLE#]',
+text: '[#TITLE_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 }
@@ -103,10 +103,10 @@ color: Highcharts.getOptions().colors[[#NUM#]]
 series: [
 [#begin PROPERTIES#]
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 type: '[#TYPE#]',
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
 yAxis: [#NUM#],
 data: []
@@ -133,11 +133,11 @@ enabled: false
 },
 
 title: {
-text: '[#TITLE#]'
+text: '[#TITLE_JS#]'
 },
 [#if SUBTITLE!=""#]
 subtitle: {
-text: '<#SUBTITLE#>'
+text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -180,7 +180,7 @@ tickPixelInterval: 400,
 tickWidth: 0,
 [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
 labels: {
-format: '{value} [#UNIT#]',
+format: '{value} [#UNIT_JS#]',
 y: 16,
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
@@ -188,7 +188,7 @@ color: Highcharts.getOptions().colors[[#NUM#]]
 },
 title: {
 y: -90,
-text: '[#TITLE#]',
+text: '[#TITLE_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 }
@@ -204,16 +204,16 @@ enabled: false
 series: [
 [#begin PROPERTIES#]
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 type: '[#TYPE#]',
 dataLabels: {
 format: '<div style="text-align:center"><span style="font-size:25px;color:' +
                     ((Highcharts.theme && Highcharts.theme.contrastTextColor) || (chartsThemeIsDark() ? '#E0E0E3' : 'black')) + '">{y}</span><br/>' +
-    '<span style="font-size:12px;color:silver">[#UNIT#]</span></div>',
+    '<span style="font-size:12px;color:silver">[#UNIT_JS#]</span></div>',
 
 },
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
 
 yAxis: [#NUM#],
@@ -242,11 +242,11 @@ enabled: false
 },
 
 title: {
-text: '[#TITLE#]'
+text: '[#TITLE_JS#]'
 },
 [#if SUBTITLE!=""#]
 subtitle: {
-text: '<#SUBTITLE#>'
+text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -271,9 +271,9 @@ showInLegend: true,
 },
 series: [
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
 data: []
 }
@@ -297,11 +297,11 @@ enabled: false
 },
 
 title: {
-text: '[#TITLE#]'
+text: '[#TITLE_JS#]'
 },
 [#if SUBTITLE!=""#]
 subtitle: {
-text: '<#SUBTITLE#>'
+text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -335,7 +335,7 @@ format: '{point.y} {point.unit}'
 },
 series: [
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 data: []
 }
 ]

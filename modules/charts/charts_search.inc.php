@@ -30,6 +30,10 @@
     if (substr(trim((string)$res[$i]['TYPE']), 0, 1) == '{') {
      $res[$i]['TYPE']='';
     }
+    // titles are shown as text, not as markup
+    foreach (array('TITLE', 'SUBTITLE', 'TYPE') as $k) {
+     $res[$i][$k]=htmlspecialchars((string)$res[$i][$k], ENT_QUOTES, 'UTF-8');
+    }
    }
    $out['RESULT']=$res;
   }

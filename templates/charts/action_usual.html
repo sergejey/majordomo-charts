@@ -1,9 +1,9 @@
 [#if ID=""#]
  [#begin CHARTS#]
  <p>
-  <big><b><a href="?id=[#ID#]&from_list=1">[#TITLE#]</a></b></big>
+  <big><b><a href="?id=[#ID#]&from_list=1">[#TITLE_HTML#]</a></b></big>
   [#if SUBTITLE!=""#]
-  <br>[#SUBTITLE#]
+  <br>[#SUBTITLE_HTML#]
   [#endif#]
  </p>
  [#end CHARTS#]
@@ -780,7 +780,7 @@ var chartUpdateTimer[#UNIQ_ID#];
 function requestData[#UNIQ_ID#]() {
  //alert('load data!');
  [#begin PROPERTIES#][#if SIDX!=""#]
-    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR#][#endif#]';
+    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID_URL#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR_URL#][#endif#]';
     $.ajax({
         url: url,
         success: function(data) {
