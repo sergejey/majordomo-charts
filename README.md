@@ -64,7 +64,7 @@
 
 ```
 3rdparty/highcharts/...
-languages/charts_ru.php, languages/charts_default.php
+languages/charts_ru.php, languages/charts_uk.php, languages/charts_ua.php, languages/charts_default.php
 modules/charts/...
 templates/charts/...
 ```
@@ -309,7 +309,7 @@ templates/charts/...
 
 ## Язык дат
 
-Названия месяцев и дней недели, порядок дня и месяца на оси времени и в подсказках, а также кнопка «Сбросить масштаб» берутся из языковых файлов модуля (`languages/charts_ru.php`, `charts_default.php`). На русском: «14 дек» на оси, «Понедельник, 14 дек, 12:00» в подсказке. Английский файл повторяет значения Highcharts по умолчанию. Формат можно поменять в языковом файле (`CHARTS_FORMAT_DAY`, `CHARTS_FORMAT_TIME`, `CHARTS_FORMAT_DATE`, обозначения — как в `Highcharts.dateFormat`), а для одного графика — в «Highcharts Setup».
+Названия месяцев и дней недели, порядок дня и месяца на оси времени и в подсказках, а также кнопка «Сбросить масштаб» берутся из языковых файлов модуля (`languages/charts_ru.php`, `charts_uk.php`, `charts_default.php`). На русском: «14 дек» на оси, «Понедельник, 14 дек, 12:00» в подсказке. Английский файл повторяет значения Highcharts по умолчанию. Формат можно поменять в языковом файле (`CHARTS_FORMAT_DAY`, `CHARTS_FORMAT_TIME`, `CHARTS_FORMAT_DATE`, обозначения — как в `Highcharts.dateFormat`), а для одного графика — в «Highcharts Setup».
 
 ## Темы и цвета
 
@@ -445,6 +445,8 @@ templates/charts/...
 ```
 3rdparty/highcharts/                 Highcharts 10.2.0, модули и темы
 languages/charts_ru.php              русские строки модуля
+languages/charts_uk.php              украинские строки (код uk)
+languages/charts_ua.php              подключает charts_uk.php для старого кода языка ua
 languages/charts_default.php         английские строки (по умолчанию)
 modules/charts/charts.class.php      модуль: данные, настройки, экспорт/импорт, getImage
 modules/charts/charts_edit.inc.php   сохранение графика и серий
