@@ -1590,6 +1590,52 @@ class charts extends module
      * @return string|bool           Возращает относительный путь к файлу или false при ошибках.
      */
 
+    // series data for a server-side image, laid out as on the page (new types ask for prepared data)
+    function imageSeriesData($chart, $properties, $chart_config)
+    {
+        $first = isset($properties[0]['TYPE']) ? $properties[0]['TYPE'] : '';
+        $chart['SPECIAL'] = ($chart['HISTORY_DEPTH'] > 0 && in_array($first, array('heatmap', 'xrange', 'windrose', 'xy'), true)) ? $first : '';
+        $layout = $properties;
+        foreach ($layout as $i => $prop) {
+            $this->seriesLayout($chart, $layout, $i);
+        }
+        foreach ($layout as $prop) {
+            if ($prop['SIDX'] === '') continue;
+            $idx = (int)$prop['SIDX'];
+            if (!isset($chart_config->series[$idx]) || !is_object($chart_config->series[$idx])) continue;
+            $url = BASE_URL . '/ajax/charts.html?id=' . $chart['ID'] . '&prop_id=' . $prop['ID'];
+            if ($prop['KIND'] != '') {
+                $url .= '&type=' . urlencode($prop['TYPE']) . '&kind=' . $prop['KIND'];
+                if ($prop['PAIR'] !== '') {
+                    $url .= '&pair=' . urlencode($prop['PAIR']);
+                }
+            }
+            $data = json_decode(getURL($url, 0));
+            if (!is_object($data) || !isset($data->RESULT) || $data->RESULT != 'OK' || !is_array($data->HISTORY) || !count($data->HISTORY)) continue;
+            $history = $data->HISTORY;
+            if ($prop['KIND'] == 'wind') {
+                // one stacked series per speed class
+                $series = array();
+                foreach ($history as $row) {
+                    $series[] = (object)array('name' => $row[0], 'data' => array_slice($row, 1));
+                }
+                $chart_config->series = $series;
+                continue;
+            }
+            if ($prop['KIND'] == 'states') {
+                foreach ($history as $k => $p) {
+                    $history[$k] = (object)array('x' => $p[0], 'x2' => $p[1], 'y' => $idx, 'v' => $p[2]);
+                }
+            } elseif ($prop['KIND'] == 'scatter') {
+                foreach ($history as $k => $p) {
+                    $history[$k] = (object)array('x' => $p[0], 'y' => $p[1], 'count' => isset($p[2]) ? $p[2] : 1);
+                }
+            }
+            $chart_config->series[$idx]->data = $history;
+        }
+        return $chart_config;
+    }
+
     function getImage($chart_id, $chart_height = 300, $chart_width = 800, $path = false)
     {
         $chart = SQLSelectOne("SELECT * FROM charts WHERE ID='" . (int)$chart_id . "'");
@@ -1607,16 +1653,7 @@ class charts extends module
 
                 // Исторические данные
                 $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
-                $total = count($properties);
-                if ($total > 0) {
-                    for ($i = 0; $i < $total; $i++) {
-                        $data = getURL(BASE_URL . '/ajax/charts.html?id=' . $chart_id . '&prop_id=' . $properties[$i]['ID'], 0);
-                        $data = json_decode($data);
-                        if ($data->RESULT == 'OK' && count($data->HISTORY) > 0) {
-                            $chart_config->series[$i]->data = $data->HISTORY;
-                        }
-                    }
-                }
+                $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
 
                 // Готовый к отправке конфиг графика
                 $chart_config = json_encode($chart_config);
