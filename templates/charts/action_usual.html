@@ -377,29 +377,11 @@
   });
   return (multiLevelHeaders ? [head, head.slice()] : [head]).concat(rows);
  }
- // without a title (or with a short chart on a phone) the menu button sits over the plot:
- // the plot then starts below the button
- function chartsRoomForMenuButton(chart) {
-  var group = chart.exportSVGElements && chart.exportSVGElements[0];
-  if (!group || !group.element || chart.chartsMenuRoom) return;
-  var box = chart.container.getBoundingClientRect();
-  var b = group.element.getBoundingClientRect();
-  if (!b.height) return;
-  var bottom = b.bottom - box.top;
-  var left = b.left - box.left;
-  if (bottom > chart.plotTop && left < chart.plotLeft + chart.plotWidth) {
-   chart.chartsMenuRoom = true;
-   chart.update({chart: {marginTop: Math.ceil(bottom) + 6}}, true, false, false);
-  }
- }
  function chartsWrapExport() {
   if (!window.chartsMenuFitted && Highcharts.Chart.prototype.contextMenu) {
    window.chartsMenuFitted = true;
    Highcharts.addEvent(Highcharts.Chart, 'exportMenuShown', function () {
     chartsFitMenu(this);
-   });
-   Highcharts.addEvent(Highcharts.Chart, 'load', function () {
-    chartsRoomForMenuButton(this);
    });
   }
   if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
@@ -1092,6 +1074,17 @@
         margin: 0 0 4px;
     }
     /* only charts without their own theme blend into the page */
+    /* the export button may lie over the plot: faint at rest, full on hover, tap or while its menu is open */
+    .highcharts-contextbutton {
+        opacity: 0.3;
+        transition: opacity 0.2s;
+    }
+    .highcharts-contextbutton:hover,
+    .highcharts-contextbutton:focus,
+    .highcharts-contextbutton.highcharts-button-hover,
+    .highcharts-contextbutton.highcharts-button-pressed {
+        opacity: 1;
+    }
     /* page styles give the separators of the export menu wide margins */
     .highcharts-menu hr {
         margin: 4px 0;
