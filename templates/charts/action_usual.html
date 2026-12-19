@@ -348,16 +348,65 @@
    list.style.overflowY = 'auto';
   }
  }
+ // heatmap export: a heatmap point is (day, hour, value), so Highcharts writes the noon of the day
+ // for every hour and the hour as "y"; rows here carry the real time of the cell and its value
+ function chartsHeatRows(chart, multiLevelHeaders) {
+  var series = chart.series.filter(function (s) { return s.type === 'heatmap'; });
+  if (!series.length) return null;
+  var csv = (chart.options.exporting && chart.options.exporting.csv) || {};
+  var format = csv.dateFormat || '%Y-%m-%d %H:%M:%S';
+  var head = ['<#LANG_DATE_TIME#>'];
+  var byTime = {};
+  series.forEach(function (s, n) {
+   head.push(s.name);
+   (s.options.data || []).forEach(function (p) {
+    var x = Highcharts.isArray(p) ? p[0] : p.x;
+    var y = Highcharts.isArray(p) ? p[1] : p.y;
+    var v = Highcharts.isArray(p) ? p[2] : p.value;
+    if (typeof x !== 'number' || typeof y !== 'number') return;
+    // x is the noon of the day, y the hour
+    var t = x - 43200000 + y * 3600000;
+    if (!byTime[t]) byTime[t] = [];
+    byTime[t][n] = v;
+   });
+  });
+  var rows = Object.keys(byTime).map(Number).sort(function (a, b) { return a - b; }).map(function (t) {
+   var row = [chart.time.dateFormat(format, t)];
+   for (var n = 0; n < series.length; n++) row.push(byTime[t][n] === undefined ? '' : byTime[t][n]);
+   return row;
+  });
+  return (multiLevelHeaders ? [head, head.slice()] : [head]).concat(rows);
+ }
+ // without a title (or with a short chart on a phone) the menu button sits over the plot:
+ // the plot then starts below the button
+ function chartsRoomForMenuButton(chart) {
+  var group = chart.exportSVGElements && chart.exportSVGElements[0];
+  if (!group || !group.element || chart.chartsMenuRoom) return;
+  var box = chart.container.getBoundingClientRect();
+  var b = group.element.getBoundingClientRect();
+  if (!b.height) return;
+  var bottom = b.bottom - box.top;
+  var left = b.left - box.left;
+  if (bottom > chart.plotTop && left < chart.plotLeft + chart.plotWidth) {
+   chart.chartsMenuRoom = true;
+   chart.update({chart: {marginTop: Math.ceil(bottom) + 6}}, true, false, false);
+  }
+ }
  function chartsWrapExport() {
   if (!window.chartsMenuFitted && Highcharts.Chart.prototype.contextMenu) {
    window.chartsMenuFitted = true;
    Highcharts.addEvent(Highcharts.Chart, 'exportMenuShown', function () {
     chartsFitMenu(this);
    });
+   Highcharts.addEvent(Highcharts.Chart, 'load', function () {
+    chartsRoomForMenuButton(this);
+   });
   }
   if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
   window.chartsExportWrapped = true;
-  Highcharts.wrap(Highcharts.Chart.prototype, 'getDataRows', function (proceed) {
+  Highcharts.wrap(Highcharts.Chart.prototype, 'getDataRows', function (proceed, multiLevelHeaders) {
+   var heat = chartsHeatRows(this, multiLevelHeaders);
+   if (heat) return heat;
    var shown = [];
    this.series.forEach(function (s) {
     if (s.chartsFull && s.options.data !== s.chartsFull) {
