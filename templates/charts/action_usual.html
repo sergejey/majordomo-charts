@@ -253,7 +253,7 @@
   if (gap && Highcharts.isArray(data[0]) && typeof data[0][0] === 'number') {
    var withGaps = [];
    data.forEach(function (p, n) {
-    if (n && p[0] - data[n - 1][0] > gap) withGaps.push([data[n - 1][0] + 1, null]);
+    if (n && p[0] - data[n - 1][0] > gap) withGaps.push([Math.round((data[n - 1][0] + p[0]) / 2), null]);
     withGaps.push(p);
    });
    data = withGaps;
@@ -303,6 +303,7 @@
   var o = document.createElement('div');
   o.className = 'charts-table-overlay';
   o.style.background = bg;
+  o.style.setProperty('--charts-table-bg', bg);
   o.style.color = fg;
   var close = document.createElement('button');
   close.type = 'button';
@@ -312,17 +313,48 @@
   close.onclick = function () {
    chartsToggleTable(chart);
   };
-  o.appendChild(close);
+  // a bar with the title and the close button stays above the scrolled table
+  var bar = document.createElement('div');
+  bar.className = 'charts-table-bar';
+  var name = document.createElement('span');
+  name.textContent = (chart.options.title && chart.options.title.text) || '';
+  bar.appendChild(name);
+  bar.appendChild(close);
+  o.appendChild(bar);
+  var scroll = document.createElement('div');
+  scroll.className = 'charts-table-scroll';
   if (chart.getTableAST && Highcharts.AST) {
-   new Highcharts.AST([chart.getTableAST()]).addToDOM(o);
+   new Highcharts.AST([chart.getTableAST()]).addToDOM(scroll);
   } else {
-   var holder = document.createElement('div');
-   holder.innerHTML = chart.getTable();
-   o.appendChild(holder);
+   scroll.innerHTML = chart.getTable();
   }
+  o.appendChild(scroll);
   box.appendChild(o);
  }
+ // the export menu stays inside the chart: Highcharts lets it (and its invisible hover margin)
+ // spill out of the container, which gives the page or a frame scroll bars;
+ // a menu taller than the chart scrolls instead
+ function chartsFitMenu(chart) {
+  var menu = chart.exportContextMenu;
+  var list = menu && menu.querySelector('.highcharts-menu');
+  if (!list) return;
+  chart.container.style.overflow = 'hidden';
+  list.style.maxHeight = '';
+  list.style.overflowY = '';
+  var box = chart.container.getBoundingClientRect();
+  var rect = list.getBoundingClientRect();
+  if (rect.bottom > box.bottom - 2) {
+   list.style.maxHeight = Math.max(48, Math.floor(box.bottom - 4 - rect.top)) + 'px';
+   list.style.overflowY = 'auto';
+  }
+ }
  function chartsWrapExport() {
+  if (!window.chartsMenuFitted && Highcharts.Chart.prototype.contextMenu) {
+   window.chartsMenuFitted = true;
+   Highcharts.addEvent(Highcharts.Chart, 'exportMenuShown', function () {
+    chartsFitMenu(this);
+   });
+  }
   if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
   window.chartsExportWrapped = true;
   Highcharts.wrap(Highcharts.Chart.prototype, 'getDataRows', function (proceed) {
@@ -1011,6 +1043,10 @@
         margin: 0 0 4px;
     }
     /* only charts without their own theme blend into the page */
+    /* page styles give the separators of the export menu wide margins */
+    .highcharts-menu hr {
+        margin: 4px 0;
+    }
     .charts-table-overlay {
         position: absolute;
         top: 0;
@@ -1018,21 +1054,43 @@
         bottom: 0;
         left: 0;
         z-index: 20;
+        display: flex;
+        flex-direction: column;
+        font-size: 13px;
+    }
+    .charts-table-bar {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 8px;
+        padding: 4px 4px 4px 40px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.5);
+    }
+    .charts-table-bar > span {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+        font-weight: bold;
+    }
+    .charts-table-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
-        font-size: 13px;
+    }
+    .charts-table-scroll caption {
+        display: none;
     }
     .charts-table-overlay table {
         color: inherit;
-        border-collapse: collapse;
+        /* collapsed borders do not move with a sticky head in Chrome */
+        border-collapse: separate;
+        border-spacing: 0;
         margin: 0 auto 8px;
         min-width: 60%;
-    }
-    .charts-table-overlay caption {
-        padding: 10px 40px 6px;
-        font-weight: bold;
-        text-align: center;
-        color: inherit;
     }
     .charts-table-overlay th,
     .charts-table-overlay td {
@@ -1043,24 +1101,23 @@
         white-space: nowrap;
         font-weight: normal;
     }
-    .charts-table-overlay thead th {
+    /* the whole head sticks (two rows for ranges) on an opaque background */
+    .charts-table-overlay thead {
         position: sticky;
         top: 0;
-        font-weight: bold;
-        background: inherit;
+        z-index: 1;
+        background: var(--charts-table-bg, #ffffff);
+        box-shadow: 0 1px 0 rgba(128, 128, 128, 0.5);
     }
-    .charts-table-overlay thead {
-        background: inherit;
+    .charts-table-overlay thead th {
+        font-weight: bold;
+        background: var(--charts-table-bg, #ffffff);
     }
     .charts-table-overlay tbody th {
         text-align: left;
     }
     .charts-table-close {
-        position: sticky;
-        top: 4px;
-        float: right;
-        z-index: 1;
-        margin: 4px 6px 0 0;
+        flex: 0 0 auto;
         width: 32px;
         height: 32px;
         border: 0;
