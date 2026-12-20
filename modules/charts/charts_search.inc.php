@@ -16,6 +16,8 @@
    $session->data['charts_qry']=$qry;
   }
   if (!$qry) $qry="1";
+  $out['IMPORTED']=(int)gr('imported') ? (int)gr('imported') : '';
+  $out['IMPORT_ERROR']=gr('import_error') ? 1 : '';
   $sortby_charts="ID DESC";
   $out['SORTBY']=$sortby_charts;
   // SEARCH RESULTS
@@ -25,6 +27,13 @@
    $total=count($res);
    for($i=0;$i<$total;$i++) {
     // some action for every record if required
+    if (substr(trim((string)$res[$i]['TYPE']), 0, 1) == '{') {
+     $res[$i]['TYPE']='';
+    }
+    // titles are shown as text, not as markup
+    foreach (array('TITLE', 'SUBTITLE', 'TYPE') as $k) {
+     $res[$i][$k]=htmlspecialchars((string)$res[$i][$k], ENT_QUOTES, 'UTF-8');
+    }
    }
    $out['RESULT']=$res;
   }

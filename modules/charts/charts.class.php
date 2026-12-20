@@ -146,6 +146,17 @@ class charts extends module
             }
         }
 
+        if ($this->view_mode == 'export_charts') {
+            $this->exportCharts(array((int)$this->id));
+        }
+        if ($this->view_mode == 'import_charts') {
+            $imported = 0;
+            if (isset($_FILES['charts_file']['tmp_name']) && is_uploaded_file($_FILES['charts_file']['tmp_name'])) {
+                $imported = $this->importCharts(json_decode(LoadFile($_FILES['charts_file']['tmp_name']), true));
+            }
+            $this->redirect("?data_source=charts&" . ($imported ? "imported=" . $imported : "import_error=1"));
+        }
+
         if ($this->view_mode == 'clone_charts') {
             $rec = SQLSelectOne("SELECT * FROM charts WHERE ID='" . $this->id . "'");
 
@@ -181,22 +192,655 @@ class charts extends module
 
     function getDepthByType($depth)
     {
-        if (preg_match('/(\d+)(\w+)/', $depth, $m)) {
-            $depth = $m[1];
-            if ($m[2] == 'd') {
-                $type = 24 * 60;
-            } elseif ($m[2] == 'h') {
-                $type = 60;
-            } elseif ($m[2] == 'm') {
-                $type = 24 * 30 * 60;
-            }
-            $chart['HISTORY_DEPTH'] = $depth;
-            $chart['HISTORY_TYPE'] = $type;
-        } else {
-            $chart['HISTORY_DEPTH'] = 7;
-            $chart['HISTORY_TYPE'] = 24;
+        // accepts "1d", "6h", "2w", "1m", "1y" and words: "day", "3days", "week", "hour", "month", "year"
+        $units = array(
+            'h' => 60, 'hour' => 60, 'hours' => 60,
+            'd' => 1440, 'day' => 1440, 'days' => 1440,
+            'w' => 10080, 'week' => 10080, 'weeks' => 10080,
+            'm' => 24 * 30 * 60, 'month' => 24 * 30 * 60, 'months' => 24 * 30 * 60,
+            'y' => 525600, 'year' => 525600, 'years' => 525600,
+        );
+        if (preg_match('/^\s*(\d*)\s*([a-z]+)\s*$/i', (string)$depth, $m) && isset($units[strtolower($m[2])])) {
+            $value = ($m[1] === '') ? 1 : max(1, (int)$m[1]);
+            return array($value, $units[strtolower($m[2])]);
         }
-        return array($depth, $type);
+        return array(1, 1440);
+    }
+
+    function uiColor($v)
+    {
+        $v = trim((string)$v);
+        if (preg_match('/^#[0-9a-fA-F]{3,8}$/', $v)) {
+            return $v;
+        }
+        return '';
+    }
+
+    // #rgb or #rrggbb only, normalized to #rrggbb (keeps charts.TYPE within 255 chars)
+    function uiColorRgb($v)
+    {
+        $v = strtolower(trim((string)$v));
+        if (preg_match('/^#([0-9a-f])([0-9a-f])([0-9a-f])$/', $v, $m)) {
+            return '#' . $m[1] . $m[1] . $m[2] . $m[2] . $m[3] . $m[3];
+        }
+        return preg_match('/^#[0-9a-f]{6}$/', $v) ? $v : '';
+    }
+
+    function uiNumber($v)
+    {
+        $v = str_replace(',', '.', trim((string)$v));
+        if ($v === '' || !is_numeric($v)) {
+            return '';
+        }
+        return (float)$v;
+    }
+
+    function uiOption($v, $allowed)
+    {
+        $v = (string)$v;
+        return in_array($v, $allowed, true) ? $v : '';
+    }
+
+    // chart level UI options, stored as JSON in charts.TYPE
+    function sanitizeChartUi($ui)
+    {
+        if (!is_array($ui)) {
+            $ui = array();
+        }
+        $res = array();
+        $res['credits'] = empty($ui['credits']) ? 0 : 1;
+        $res['export'] = empty($ui['export']) ? 0 : 1;
+        // hide the chart title and subtitle, axis names, axis scale labels
+        $res['notitle'] = empty($ui['notitle']) ? 0 : 1;
+        $res['noatitle'] = empty($ui['noatitle']) ? 0 : 1;
+        $res['nolabels'] = empty($ui['nolabels']) ? 0 : 1;
+        $res['legend'] = $this->uiOption(isset($ui['legend']) ? $ui['legend'] : '', array('off', 'top', 'right'));
+        $res['grid'] = $this->uiOption(isset($ui['grid']) ? $ui['grid'] : '', array('off', 'xy'));
+        $res['dial'] = $this->uiOption(isset($ui['dial']) ? $ui['dial'] : '', array('light', 'dark'));
+        // one font for every text of the chart, chosen from fonts present on devices without downloads
+        $res['font'] = $this->uiOption(isset($ui['font']) ? $ui['font'] : '', array('system', 'sans', 'verdana', 'tahoma', 'trebuchet', 'condensed', 'serif', 'mono'));
+        $res['group'] = $this->uiOption(isset($ui['group']) ? $ui['group'] : '', array('hour', 'day', 'month'));
+        $res['gtype'] = $this->uiOption(isset($ui['gtype']) ? $ui['gtype'] : '', array('min', 'max'));
+        $height = isset($ui['height']) ? (int)$ui['height'] : 0;
+        $res['height'] = ($height >= 100 && $height <= 2000) ? $height : 0;
+        foreach (array('axisc', 'tickc', 'labelc', 'bg', 'pbg', 'pbg2', 'gc', 'ttb', 'ttc') as $k) {
+            $res[$k] = $this->uiColorRgb(isset($ui[$k]) ? $ui[$k] : '');
+        }
+        $gw = isset($ui['gw']) ? (int)$ui['gw'] : 0;
+        $res['gw'] = ($gw >= 1 && $gw <= 5) ? $gw : 0;
+        $gs = isset($ui['gs']) ? (int)$ui['gs'] : 0;
+        $res['gs'] = ($gs >= 20 && $gs <= 400) ? $gs : 0;
+        foreach ($this->chartUiSchema() as $k => $spec) {
+            $res[$k] = $this->uiBySpec(isset($ui[$k]) ? $ui[$k] : '', $spec);
+        }
+        return $res;
+    }
+
+    // chart options added later share one description: type, allowed values, limits.
+    // The editor, saving, the preview and the checks all follow it.
+    function chartUiSchema()
+    {
+        return array(
+            // title, spacing, animation, palette, zoom, refresh, period buttons
+            'tsz' => array('int', 10, 40),
+            'tc' => array('color'),
+            'tal' => array('option', array('left', 'right')),
+            'sp' => array('int', 1, 40),
+            'noanim' => array('bool'),
+            'pal' => array('option', array('calm', 'bright', 'pastel', 'blue', 'green', 'warm', 'gray')),
+            'zoom' => array('option', array('xy', 'none')),
+            'refresh' => array('int', 1, 86400),
+            'pbtn' => array('bool'),
+            'cstack' => array('option', array('normal', 'percent')),
+            // legend and tooltip
+            'lfs' => array('int', 8, 24),
+            'lc' => array('color'),
+            'tsplit' => array('option', array('single')),
+            'ttbd' => array('color'),
+            'tdf' => array('option', array('dt', 'dm', 'time', 'date')),
+            'chc' => array('color'),
+            // gauge, pie, heatmap, wind rose, state bars
+            'garc' => array('option', array('half', 'wide', 'full')),
+            'gthick' => array('int', 5, 60),
+            'gneedle' => array('color'),
+            'donut' => array('int', 10, 90),
+            'pdl' => array('option', array('name', 'percent')),
+            'hagg' => array('option', array('min', 'max')),
+            'hpal' => array('option', array('green', 'gray', 'heat')),
+            'hborder' => array('bool'),
+            'wsec' => array('option', array('8')),
+            'wlim' => array('numlist', 8),
+            'xrh' => array('int', 6, 60),
+            // export
+            'fname' => array('name', 60),
+            'exset' => array('option', array('img', 'data')),
+            'exw' => array('int', 300, 4000),
+            'csvd' => array('option', array('semicolon', 'comma', 'tab')),
+        );
+    }
+
+    // series options added later, as above
+    function seriesUiSchema()
+    {
+        return array(
+            'log' => array('bool'),
+            'opp' => array('option', array('left', 'right')),
+            'atitle' => array('text', 60),
+            'dash' => array('option', array('ShortDash', 'ShortDot', 'Dot', 'Dash', 'LongDash', 'DashDot')),
+            'fop' => array('int0', 0, 100),
+            'msz' => array('int', 1, 12),
+            'msym' => array('option', array('circle', 'square', 'diamond', 'triangle', 'triangle-down')),
+            'dl' => array('bool'),
+            'hide' => array('bool'),
+            'gap' => array('int', 1, 10080),
+            'states' => array('mtext', 400),
+        );
+    }
+
+    // editor fields of the chart options above, in groups; a group with "need" is shown
+    // only when the chart has a series of that kind, "mode" limits it to history or realtime charts
+    function chartUiFields()
+    {
+        return array(
+            array('title' => 'CHARTS_GROUP_LOOK', 'fields' => array(
+                array('tsz', 'number', 'CHARTS_TITLE_SIZE', 'unit' => 'px'),
+                array('tc', 'color', 'CHARTS_TITLE_COLOR', 'default' => '#333333'),
+                array('tal', 'select', 'CHARTS_TITLE_ALIGN', 'empty' => 'CHARTS_ALIGN_CENTER', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
+                array('sp', 'number', 'CHARTS_SPACING', 'unit' => 'px'),
+                array('pal', 'select', 'CHARTS_PALETTE', 'empty' => 'CHARTS_BY_THEME', 'options' => array('calm' => 'CHARTS_PAL_CALM', 'bright' => 'CHARTS_PAL_BRIGHT', 'pastel' => 'CHARTS_PAL_PASTEL', 'blue' => 'CHARTS_PAL_BLUE', 'green' => 'CHARTS_PAL_GREEN', 'warm' => 'CHARTS_PAL_WARM', 'gray' => 'CHARTS_PAL_GRAY')),
+                array('noanim', 'check', 'CHARTS_NO_ANIMATION'),
+                array('refresh', 'number', 'CHARTS_REFRESH', 'unit' => 'CHARTS_SECONDS', 'hint' => 'CHARTS_REFRESH_HINT'),
+                array('zoom', 'select', 'CHARTS_ZOOM', 'mode' => 'history', 'empty' => 'CHARTS_ZOOM_X', 'options' => array('xy' => 'CHARTS_ZOOM_XY', 'none' => 'CHARTS_ZOOM_NONE')),
+                array('pbtn', 'check', 'CHARTS_PERIOD_BUTTONS', 'mode' => 'history', 'hint' => 'CHARTS_PERIOD_BUTTONS_HINT'),
+                array('cstack', 'select', 'CHARTS_COLUMN_STACK', 'mode' => 'history', 'empty' => 'CHARTS_STACK_OFF', 'options' => array('normal' => 'CHARTS_STACK_NORMAL', 'percent' => 'CHARTS_STACK_PERCENT')),
+            )),
+            array('title' => 'CHARTS_GROUP_LEGEND', 'fields' => array(
+                array('lfs', 'number', 'CHARTS_LEGEND_SIZE', 'unit' => 'px'),
+                array('lc', 'color', 'CHARTS_LEGEND_COLOR', 'default' => '#333333'),
+                array('tsplit', 'select', 'CHARTS_TOOLTIP_MODE', 'mode' => 'history', 'empty' => 'CHARTS_TOOLTIP_SHARED', 'options' => array('single' => 'CHARTS_TOOLTIP_SINGLE')),
+                array('tdf', 'select', 'CHARTS_TOOLTIP_DATE', 'mode' => 'history', 'empty' => 'CHARTS_AUTO', 'options' => array('dt' => '31.12.2026 23:59', 'dm' => '31.12 23:59', 'time' => '23:59', 'date' => '31.12.2026')),
+                array('ttbd', 'color', 'CHARTS_TOOLTIP_BORDER', 'default' => '#999999'),
+                array('chc', 'color', 'CHARTS_CROSSHAIR_COLOR', 'mode' => 'history', 'default' => '#cccccc'),
+            )),
+            array('title' => 'CHARTS_GROUP_GAUGE', 'need' => 'gauge', 'mode' => 'realtime', 'fields' => array(
+                array('garc', 'select', 'CHARTS_ARC', 'empty' => 'CHARTS_DEFAULT_ARC', 'options' => array('half' => 'CHARTS_ARC_HALF', 'wide' => 'CHARTS_ARC_WIDE', 'full' => 'CHARTS_ARC_FULL')),
+                array('gthick', 'number', 'CHARTS_ARC_THICKNESS', 'unit' => '%'),
+                array('gneedle', 'color', 'CHARTS_NEEDLE_COLOR', 'default' => '#000000'),
+            )),
+            array('title' => 'CHARTS_GROUP_PIE', 'need' => 'pie', 'mode' => 'realtime', 'fields' => array(
+                array('donut', 'number', 'CHARTS_DONUT', 'unit' => '%'),
+                array('pdl', 'select', 'CHARTS_PIE_LABELS', 'empty' => 'CHARTS_PIE_LABELS_OFF', 'options' => array('name' => 'CHARTS_PIE_LABELS_NAME', 'percent' => 'CHARTS_PIE_LABELS_PERCENT')),
+            )),
+            array('title' => 'CHARTS_GROUP_HEAT', 'need' => 'heatmap', 'mode' => 'history', 'fields' => array(
+                array('hagg', 'select', 'CHARTS_HEAT_VALUE', 'empty' => 'CHARTS_AVG', 'options' => array('min' => 'MIN_VALUE', 'max' => 'MAX_VALUE')),
+                array('hpal', 'select', 'CHARTS_PALETTE', 'empty' => 'CHARTS_HEAT_PAL_DEFAULT', 'options' => array('green' => 'CHARTS_PAL_GREEN', 'gray' => 'CHARTS_PAL_GRAY', 'heat' => 'CHARTS_PAL_WARM')),
+                array('hborder', 'check', 'CHARTS_HEAT_BORDER'),
+            )),
+            array('title' => 'CHARTS_GROUP_WIND', 'need' => 'windrose', 'mode' => 'history', 'fields' => array(
+                array('wsec', 'select', 'CHARTS_WIND_SECTORS', 'empty' => '16', 'options' => array('8' => '8')),
+                array('wlim', 'text', 'CHARTS_WIND_LIMITS', 'placeholder' => '1, 3, 5, 8, 11', 'hint' => 'CHARTS_WIND_LIMITS_HINT'),
+            )),
+            array('title' => 'CHARTS_GROUP_STATES', 'need' => 'xrange', 'mode' => 'history', 'fields' => array(
+                array('xrh', 'number', 'CHARTS_ROW_HEIGHT', 'unit' => 'px'),
+            )),
+            array('title' => 'CHARTS_GROUP_EXPORT', 'fields' => array(
+                array('fname', 'text', 'CHARTS_FILE_NAME', 'placeholder' => 'chart'),
+                array('exset', 'select', 'CHARTS_EXPORT_ITEMS', 'empty' => 'CHARTS_EXPORT_ALL', 'options' => array('img' => 'CHARTS_EXPORT_IMG', 'data' => 'CHARTS_EXPORT_DATA')),
+                array('exw', 'number', 'CHARTS_EXPORT_WIDTH', 'unit' => 'px'),
+                array('csvd', 'select', 'CHARTS_CSV_FORMAT', 'empty' => 'CHARTS_AUTO', 'options' => array('semicolon' => 'CHARTS_CSV_SEMICOLON', 'comma' => 'CHARTS_CSV_COMMA', 'tab' => 'CHARTS_CSV_TAB')),
+            )),
+        );
+    }
+
+    // editor fields of the series options; "types" are the series types a field applies to
+    function seriesUiFields()
+    {
+        $axis = 'spline spline_min line step column delta area area_stack arearange columnrange scatter';
+        $lines = 'spline spline_min line step area area_stack arearange';
+        $points = 'spline line step area area_stack arearange scatter xy';
+        return array(
+            array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
+            array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
+            array('log', 'check', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy'),
+            array('dash', 'select', 'CHARTS_DASH', 'types' => $lines, 'empty' => 'CHARTS_DASH_SOLID', 'options' => array('ShortDash' => '- - - -', 'ShortDot' => '· · · ·', 'Dot' => '•  •  •', 'Dash' => '— — —', 'LongDash' => '—— ——', 'DashDot' => '— · — ·')),
+            array('fop', 'number', 'CHARTS_FILL_OPACITY', 'types' => 'area area_stack arearange', 'unit' => '%'),
+            array('msz', 'number', 'CHARTS_MARKER_SIZE', 'types' => $points, 'unit' => 'px'),
+            array('msym', 'select', 'CHARTS_MARKER_SYMBOL', 'types' => $points, 'empty' => 'CHARTS_AUTO', 'options' => array('circle' => '●', 'square' => '■', 'diamond' => '◆', 'triangle' => '▲', 'triangle-down' => '▼')),
+            array('gap', 'number', 'CHARTS_GAP', 'types' => 'spline spline_min line step area area_stack column', 'unit' => 'CHARTS_SHORT_MINUTES', 'hint' => 'CHARTS_GAP_HINT'),
+            array('dl', 'check', 'CHARTS_DATA_LABELS', 'types' => 'spline spline_min line step column delta area area_stack bar'),
+            array('hide', 'check', 'CHARTS_HIDDEN', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange scatter xrange', 'hint' => 'CHARTS_HIDDEN_HINT'),
+            array('states', 'textarea', 'CHARTS_STATE_NAMES', 'types' => 'xrange', 'placeholder' => "0=Off\n1=On\n2=Alarm #ff0000", 'hint' => 'CHARTS_STATE_NAMES_HINT'),
+        );
+    }
+
+    // buttons that switch the history period of a shown chart; the saved period is one of them
+    function periodButtons($depth, $type)
+    {
+        $list = array(array(1, 60), array(6, 60), array(1, 1440), array(7, 1440), array(30, 1440));
+        $own = $depth * $type;
+        $found = false;
+        foreach ($list as $item) {
+            if ($item[0] * $item[1] == $own) $found = true;
+        }
+        if (!$found) $list[] = array((int)$depth, (int)$type);
+        usort($list, function ($a, $b) {
+            return $a[0] * $a[1] - $b[0] * $b[1];
+        });
+        $res = array();
+        foreach ($list as $item) {
+            $minutes = $item[0] * $item[1];
+            if ($minutes % 1440 == 0) {
+                $title = ($minutes / 1440) . $this->uiLang('CHARTS_SHORT_DAYS');
+            } elseif ($minutes % 60 == 0) {
+                $title = ($minutes / 60) . $this->uiLang('CHARTS_SHORT_HOURS');
+            } else {
+                $title = $minutes . $this->uiLang('CHARTS_SHORT_MINUTES');
+            }
+            $res[] = array('HD' => $item[0], 'HT' => $item[1], 'TITLE' => htmlspecialchars($title, ENT_QUOTES, 'UTF-8'), 'ACTIVE' => ($minutes == $own) ? 1 : 0);
+        }
+        return $res;
+    }
+
+    function uiLang($key)
+    {
+        return defined('LANG_' . $key) ? constant('LANG_' . $key) : $key;
+    }
+
+    // one editor control; the value is escaped for HTML and for the template engine
+    function uiControl($field, $value, $name, $data)
+    {
+        $esc = function ($v) {
+            return str_replace(array('[', ']'), array('&#91;', '&#93;'), htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'));
+        };
+        $kind = $field[1];
+        $attr = ' name="' . $esc($name) . '" ' . $data;
+        if ($kind == 'check') {
+            return '<label class="charts-ui-inline"><input type="checkbox" value="1"' . $attr . ($value ? ' checked' : '') . '> ' . $esc($this->uiLang($field[2])) . '</label>';
+        }
+        if ($kind == 'select') {
+            $html = '<select class="form-control"' . $attr . '><option value="">' . $esc($this->uiLang(isset($field['empty']) ? $field['empty'] : 'DEFAULT')) . '</option>';
+            foreach ($field['options'] as $v => $label) {
+                $html .= '<option value="' . $esc($v) . '"' . ((string)$value === (string)$v ? ' selected' : '') . '>' . $esc($this->uiLang($label)) . '</option>';
+            }
+            return $html . '</select>';
+        }
+        if ($kind == 'color') {
+            $on = ($value !== '' && $value !== 0);
+            $color = $on ? $value : $field['default'];
+            $check = $name . '_on';
+            return '<div class="charts-ui-color"><label class="form-control charts-ui-check" title="' . $esc($this->uiLang('CHARTS_CUSTOM')) . '"><input type="checkbox" name="' . $esc($check) . '" value="1"' . ($on ? ' checked' : '') . '></label>' .
+                '<input type="color" class="form-control"' . $attr . ' value="' . $esc($color) . '" onInput="this.form.elements[\'' . $esc($check) . '\'].checked=true;"></div>';
+        }
+        $placeholder = isset($field['placeholder']) ? ' placeholder="' . $esc($field['placeholder']) . '"' : ' placeholder="' . $esc($this->uiLang('DEFAULT')) . '"';
+        if ($kind == 'textarea') {
+            return '<textarea class="form-control" rows="3"' . $attr . $placeholder . '>' . $esc($value) . '</textarea>';
+        }
+        if ($kind == 'number') {
+            if ($value === 0) $value = '';
+            $html = '<input type="number" class="form-control"' . $attr . ' value="' . $esc($value) . '"' . $placeholder . '>';
+            if (isset($field['unit'])) {
+                $unit = $this->uiLang($field['unit']);
+                if (strpos($unit, '|') !== false) {
+                    // plural forms: the "many" form reads right after a number field
+                    $forms = explode('|', $unit);
+                    $unit = end($forms);
+                }
+                // own flex row: input-group markup differs between Bootstrap 3 and 5 themes
+                $html = '<div class="charts-ui-unit">' . $html . '<span>' . $esc($unit) . '</span></div>';
+            }
+            return $html;
+        }
+        return '<input type="text" class="form-control"' . $attr . ' value="' . $esc($value) . '"' . $placeholder . '>';
+    }
+
+    // chart option groups for the editor template; $has lists the special kinds the chart has
+    function chartUiGroupsOut($ui, $has)
+    {
+        $groups = array();
+        foreach ($this->chartUiFields() as $group) {
+            if (isset($group['need']) && empty($has[$group['need']])) continue;
+            $fields = array();
+            foreach ($group['fields'] as $field) {
+                $fields[] = array(
+                    'LABEL' => htmlspecialchars($this->uiLang($field[2]), ENT_QUOTES, 'UTF-8'),
+                    'CHECK' => ($field[1] == 'check') ? 1 : 0,
+                    'MODE' => isset($field['mode']) ? $field['mode'] : '',
+                    'HINT' => isset($field['hint']) ? htmlspecialchars($this->uiLang($field['hint']), ENT_QUOTES, 'UTF-8') : '',
+                    'CONTROL' => $this->uiControl($field, isset($ui[$field[0]]) ? $ui[$field[0]] : '', 'ui_' . $field[0], 'data-cui="' . $field[0] . '"'),
+                );
+            }
+            $groups[] = array(
+                'TITLE' => htmlspecialchars($this->uiLang($group['title']), ENT_QUOTES, 'UTF-8'),
+                'MODE' => isset($group['mode']) ? $group['mode'] : '',
+                'FIELDS' => $fields,
+            );
+        }
+        return $groups;
+    }
+
+    // series option fields for one series panel
+    function seriesUiFieldsOut($ui, $pid)
+    {
+        $fields = array();
+        foreach ($this->seriesUiFields() as $field) {
+            $fields[] = array(
+                'LABEL' => htmlspecialchars($this->uiLang($field[2]), ENT_QUOTES, 'UTF-8'),
+                'CHECK' => ($field[1] == 'check') ? 1 : 0,
+                'WIDE' => ($field[1] == 'textarea') ? 1 : 0,
+                'TYPES' => $field['types'],
+                'HINT' => isset($field['hint']) ? htmlspecialchars($this->uiLang($field['hint']), ENT_QUOTES, 'UTF-8') : '',
+                'CONTROL' => $this->uiControl($field, isset($ui[$field[0]]) ? $ui[$field[0]] : '', 'ui_' . $field[0] . $pid, 'data-sui="' . $field[0] . '"'),
+            );
+        }
+        return $fields;
+    }
+
+    // chart options of the later schema as posted by the editor
+    function chartUiPosted()
+    {
+        $ui = array();
+        foreach ($this->chartUiSchema() as $k => $spec) {
+            if ($spec[0] == 'color') {
+                $ui[$k] = gr('ui_' . $k . '_on') ? gr('ui_' . $k) : '';
+            } else {
+                $ui[$k] = gr('ui_' . $k);
+            }
+        }
+        return $ui;
+    }
+
+    // series options of the later schema, reference lines and bands as posted for series $pid
+    function seriesUiPosted($pid)
+    {
+        $ui = array();
+        foreach ($this->seriesUiSchema() as $k => $spec) {
+            $ui[$k] = gr('ui_' . $k . $pid);
+        }
+        foreach (array('lines' => array('value', 'color', 'label'), 'bands' => array('from', 'to', 'color', 'label')) as $list => $keys) {
+            $ui[$list] = array();
+            $on = gr('ui_' . $list . '_on' . $pid);
+            if (!is_array($on)) continue;
+            foreach ($on as $n) {
+                $item = array();
+                foreach ($keys as $key) {
+                    $values = gr('ui_' . $list . '_' . $key . $pid);
+                    $item[$key] = (is_array($values) && isset($values[$n])) ? $values[$n] : '';
+                }
+                $ui[$list][] = $item;
+            }
+        }
+        return $ui;
+    }
+
+    // rows of reference lines and bands for the editor, three of each, filled from $ui
+    function seriesLinesOut($ui, $pid)
+    {
+        $esc = function ($v) {
+            return str_replace(array('[', ']'), array('&#91;', '&#93;'), htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'));
+        };
+        $out = array();
+        foreach (array('lines' => '#e53935', 'bands' => '#43a047') as $list => $color) {
+            $rows = array();
+            for ($n = 0; $n < 3; $n++) {
+                $item = isset($ui[$list][$n]) ? $ui[$list][$n] : array();
+                $rows[] = array(
+                    'N' => $n,
+                    'PID' => $pid,
+                    'ON' => $item ? 1 : 0,
+                    'VALUE' => $esc(isset($item['value']) ? $item['value'] : ''),
+                    'FROM' => $esc(isset($item['from']) ? $item['from'] : ''),
+                    'TO' => $esc(isset($item['to']) ? $item['to'] : ''),
+                    'COLOR' => $esc((isset($item['color']) && $item['color'] !== '') ? $item['color'] : $color),
+                    'LABEL' => $esc(isset($item['label']) ? $item['label'] : ''),
+                );
+            }
+            $out[strtoupper($list)] = $rows;
+        }
+        return $out;
+    }
+
+    // one value checked by its description; the empty value means "as by default"
+    function uiBySpec($v, $spec)
+    {
+        if (is_array($v) || is_object($v)) $v = '';
+        switch ($spec[0]) {
+            case 'bool':
+                return empty($v) ? 0 : 1;
+            case 'option':
+                return $this->uiOption($v, $spec[1]);
+            case 'int':
+                $v = trim((string)$v);
+                if ($v === '' || !is_numeric($v)) return 0;
+                $n = (int)$v;
+                return ($n >= $spec[1] && $n <= $spec[2]) ? $n : 0;
+            case 'int0':
+                // zero is a real value here, so the default is the empty string
+                $v = trim((string)$v);
+                if ($v === '' || !is_numeric($v)) return '';
+                return max($spec[1], min($spec[2], (int)$v));
+            case 'color':
+                return $this->uiColorRgb($v);
+            case 'text':
+            case 'mtext':
+                $v = (string)$v;
+                $v = ($spec[0] == 'mtext') ? str_replace("\r", '', $v) : preg_replace('/\s+/u', ' ', $v);
+                // control chars and markup brackets (Highcharts reads tags in texts)
+                $v = preg_replace('/[\x00-\x09\x0B-\x1F\x7F<>]/u', '', $v);
+                if (!is_string($v)) return '';
+                if (preg_match('/^.{0,' . (int)$spec[1] . '}/us', $v, $m)) $v = $m[0];
+                return trim($v);
+            case 'numlist':
+                // ascending positive numbers: "1,3,5,8,11"
+                $list = array();
+                foreach (preg_split('/[\s;,]+/', str_replace(',', ' ', (string)$v)) as $item) {
+                    if ($item === '' || !is_numeric($item)) continue;
+                    $n = (float)$item;
+                    if ($n > 0 && (!$list || $n > end($list))) $list[] = $n;
+                }
+                return $list ? implode(',', array_slice($list, 0, $spec[1])) : '';
+            case 'name':
+                $v = preg_replace('/[^\p{L}\p{N}_\-]+/u', '-', trim((string)$v));
+                $v = trim((string)$v, '-');
+                if (preg_match('/^.{0,' . (int)$spec[1] . '}/us', $v, $m)) $v = $m[0];
+                return $v;
+        }
+        return '';
+    }
+
+    // store only options that differ from defaults
+    function chartUiStore($ui)
+    {
+        $ui = $this->sanitizeChartUi($ui);
+        foreach ($ui as $k => $v) {
+            if ($v === '' || $v === 0) unset($ui[$k]);
+        }
+        return $ui ? json_encode($ui) : '{}';
+    }
+
+    // chart options live in charts.UI_OPTIONS; charts.TYPE holds them in installs saved before that column
+    function chartUiValue($chart)
+    {
+        if (!empty($chart['UI_OPTIONS'])) {
+            return $chart['UI_OPTIONS'];
+        }
+        if (isset($chart['TYPE']) && substr(trim((string)$chart['TYPE']), 0, 1) == '{') {
+            return $chart['TYPE'];
+        }
+        return '';
+    }
+
+    // the column is added by dbInstall on module install; files copied over an install need it here
+    function ensureUiColumn()
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+        $fields = SQLGetFields('charts');
+        if (is_array($fields)) {
+            foreach ($fields as $field) {
+                if ($field['Field'] == 'UI_OPTIONS') {
+                    return;
+                }
+            }
+        }
+        SQLExec("ALTER TABLE charts ADD `UI_OPTIONS` text");
+    }
+
+    function parseChartUi($value)
+    {
+        $ui = json_decode((string)$value, true);
+        return $this->sanitizeChartUi(is_array($ui) ? $ui : array());
+    }
+
+    // series level UI options, stored as "mjdui":{...} at the end of charts_data.SETTINGS
+    function sanitizeSeriesUi($ui)
+    {
+        if (!is_array($ui)) {
+            $ui = array();
+        }
+        $res = array();
+        $res['color'] = $this->uiColor(isset($ui['color']) ? $ui['color'] : '');
+        $res['width'] = isset($ui['width']) ? max(0, min(10, (int)$ui['width'])) : 0;
+        $res['markers'] = $this->uiOption(isset($ui['markers']) ? $ui['markers'] : '', array('on', 'off'));
+        $res['gradient'] = empty($ui['gradient']) ? 0 : 1;
+        $res['decimals'] = (isset($ui['decimals']) && $ui['decimals'] !== '') ? max(0, min(6, (int)$ui['decimals'])) : '';
+        $res['min'] = $this->uiNumber(isset($ui['min']) ? $ui['min'] : '');
+        $res['max'] = $this->uiNumber(isset($ui['max']) ? $ui['max'] : '');
+        $res['zones'] = array();
+        if (isset($ui['zones']) && is_array($ui['zones'])) {
+            foreach (array_slice($ui['zones'], 0, 5) as $zone) {
+                if (!is_array($zone)) continue;
+                $z = array(
+                    'from' => $this->uiNumber(isset($zone['from']) ? $zone['from'] : ''),
+                    'to' => $this->uiNumber(isset($zone['to']) ? $zone['to'] : ''),
+                    'color' => $this->uiColor(isset($zone['color']) ? $zone['color'] : ''),
+                );
+                if ($z['color'] != '' && ($z['from'] !== '' || $z['to'] !== '')) {
+                    $res['zones'][] = $z;
+                }
+            }
+        }
+        foreach ($this->seriesUiSchema() as $k => $spec) {
+            $res[$k] = $this->uiBySpec(isset($ui[$k]) ? $ui[$k] : '', $spec);
+        }
+        // reference lines (a value) and background bands (from - to) on the axis of the series
+        $res['lines'] = array();
+        if (isset($ui['lines']) && is_array($ui['lines'])) {
+            foreach (array_slice($ui['lines'], 0, 3) as $line) {
+                if (!is_array($line)) continue;
+                $l = array(
+                    'value' => $this->uiNumber(isset($line['value']) ? $line['value'] : ''),
+                    'color' => $this->uiColor(isset($line['color']) ? $line['color'] : ''),
+                    'label' => $this->uiBySpec(isset($line['label']) ? $line['label'] : '', array('text', 40)),
+                );
+                if ($l['value'] !== '') $res['lines'][] = $l;
+            }
+        }
+        $res['bands'] = array();
+        if (isset($ui['bands']) && is_array($ui['bands'])) {
+            foreach (array_slice($ui['bands'], 0, 3) as $band) {
+                if (!is_array($band)) continue;
+                $b = array(
+                    'from' => $this->uiNumber(isset($band['from']) ? $band['from'] : ''),
+                    'to' => $this->uiNumber(isset($band['to']) ? $band['to'] : ''),
+                    'color' => $this->uiColor(isset($band['color']) ? $band['color'] : ''),
+                    'label' => $this->uiBySpec(isset($band['label']) ? $band['label'] : '', array('text', 40)),
+                );
+                if ($b['from'] !== '' && $b['to'] !== '') $res['bands'][] = $b;
+            }
+        }
+        return $res;
+    }
+
+    function splitSeriesSettings($settings)
+    {
+        $settings = (string)$settings;
+        $ui = array();
+        if (preg_match('/(^|,)\s*"mjdui"\s*:\s*(\{.*\})\s*$/s', $settings, $m)) {
+            $decoded = json_decode($m[2], true);
+            if (is_array($decoded)) {
+                $ui = $decoded;
+                $settings = rtrim(substr($settings, 0, strlen($settings) - strlen($m[0])));
+            }
+        }
+        return array(trim($settings), $this->sanitizeSeriesUi($ui));
+    }
+
+    function joinSeriesSettings($raw, $ui)
+    {
+        $raw = trim((string)$raw);
+        $ui = $this->sanitizeSeriesUi($ui);
+        $empty = $this->sanitizeSeriesUi(array());
+        if ($ui == $empty) {
+            return $raw;
+        }
+        // only options that differ from defaults are kept (missing ones read as defaults)
+        foreach ($ui as $k => $v) {
+            if (array_key_exists($k, $empty) && $v === $empty[$k]) unset($ui[$k]);
+        }
+        $json = '"mjdui":' . json_encode($ui, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return $raw === '' ? $json : rtrim($raw, " \t\r\n,") . ",\n" . $json;
+    }
+
+    function uiJson($ui)
+    {
+        return json_encode($ui, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+
+    function uiText($v)
+    {
+        return trim(str_replace(array('\\', "'", '"', '<', '>', "\r", "\n"), '', (string)$v));
+    }
+
+    function getThemes()
+    {
+        $themes = array();
+        $path = ROOT . '3rdparty/highcharts/themes';
+        $files = is_dir($path) ? scandir($path) : array();
+        foreach ($files as $f) {
+            if (!preg_match('/^(.+)\.js$/', $f, $m) || substr($m[1], -4) == '.src') {
+                continue;
+            }
+            $themes[] = $m[1];
+        }
+        return $themes;
+    }
+
+    // unsaved values from the editor, used only to render the preview
+    function applyPreview(&$chart, &$properties, $preview)
+    {
+        if (!is_array($preview)) {
+            return;
+        }
+        if (isset($preview['c']) && is_array($preview['c'])) {
+            $c = $preview['c'];
+            if (isset($c['title'])) $chart['TITLE'] = $this->uiText($c['title']);
+            if (isset($c['subtitle'])) $chart['SUBTITLE'] = $this->uiText($c['subtitle']);
+            if (isset($c['theme']) && ($c['theme'] === '' || in_array($c['theme'], $this->getThemes(), true))) {
+                $chart['THEME'] = $c['theme'];
+            }
+            if (isset($c['hd'])) $chart['HISTORY_DEPTH'] = max(0, (int)$c['hd']);
+            if (isset($c['ht']) && in_array((int)$c['ht'], array(1, 60, 1440, 10080, 44640))) {
+                $chart['HISTORY_TYPE'] = (int)$c['ht'];
+            }
+            if (isset($c['ui'])) $chart['UI_OPTIONS'] = $this->chartUiStore($c['ui']);
+        }
+        if (isset($preview['s']) && is_array($preview['s'])) {
+            $types = $this->seriesTypes();
+            foreach ($properties as $i => $prop) {
+                if (!isset($preview['s'][$prop['ID']]) || !is_array($preview['s'][$prop['ID']])) continue;
+                $s = $preview['s'][$prop['ID']];
+                if (isset($s['title'])) $properties[$i]['TITLE'] = $this->uiText($s['title']);
+                if (isset($s['unit'])) $properties[$i]['UNIT'] = $this->uiText($s['unit']);
+                if (isset($s['type']) && in_array($s['type'], $types, true)) $properties[$i]['TYPE'] = $s['type'];
+                if (isset($s['ui'])) {
+                    list($raw, $old_ui) = $this->splitSeriesSettings($prop['SETTINGS']);
+                    $properties[$i]['SETTINGS'] = $this->joinSeriesSettings($raw, $s['ui']);
+                }
+            }
+        }
     }
 
     /**
@@ -270,6 +914,34 @@ class charts extends module
             }
         }
 
+        $preview = gr('preview') ? json_decode(gr('preview'), true) : null;
+        $no_properties = array();
+        $this->applyPreview($chart, $no_properties, $preview);
+        if (gr('p_hd') !== '') {
+            $this->applyPreview($chart, $no_properties, array('c' => array('hd' => gr('p_hd'), 'ht' => gr('p_ht'))));
+        }
+
+        $chart_ui = $this->parseChartUi(isset($chart) ? $this->chartUiValue($chart) : '');
+        // the preview sends its unsaved options that change the data itself
+        $p_ui = gr('p_ui') ? json_decode(gr('p_ui'), true) : null;
+        if (is_array($p_ui)) {
+            $schema = $this->chartUiSchema();
+            foreach (array('hagg', 'wsec', 'wlim') as $k) {
+                $chart_ui[$k] = $this->uiBySpec(isset($p_ui[$k]) ? $p_ui[$k] : '', $schema[$k]);
+            }
+        }
+        if ($group == '' && $chart_ui['group'] != '') {
+            $group = $chart_ui['group'];
+            $out['GROUP'] = $group;
+        }
+        if (!gr('group_type') && $chart_ui['gtype'] != '') {
+            $group_type = $chart_ui['gtype'];
+            $out['GROUP_TYPE'] = $group_type;
+        }
+        if (!isset($this->height) && !gr('height') && $chart_ui['height']) {
+            $this->height = $chart_ui['height'];
+        }
+
         $history_depth = $chart['HISTORY_DEPTH'];
         $history_type = $chart['HISTORY_TYPE'];
         $real_depth = $history_depth * $history_type * 60;
@@ -318,12 +990,22 @@ class charts extends module
                         $value = getGlobal($chart_data[$i]['LINKED_OBJECT'] . '.' . $chart_data[$i]['LINKED_PROPERTY']);
                         $rec['y'] = (float)$value;
                         $rec['name'] = $chart_data[$i]['TITLE'] . ' (' . $value . ' ' . $chart_data[$i]['UNIT'] . ')';
+                        $rec['title'] = $chart_data[$i]['TITLE'];
+                        $rec['unit'] = $chart_data[$i]['UNIT'];
                         $result['HISTORY'][] = $rec;
                     }
                     echo json_encode($result);
                     exit;
                 } else {
                     $chart_data = SQLSelectOne("SELECT * FROM charts_data WHERE ID='" . (int)$prop_id . "' AND CHART_ID='" . (int)$chart['ID'] . "'");
+                    // preview: stacking follows the unsaved series type
+                    if (gr('p_stack') !== '' && isset($chart_data['TYPE'])) {
+                        if (gr('p_stack')) {
+                            $chart_data['TYPE'] = 'area_stack';
+                        } elseif ($chart_data['TYPE'] == 'area_stack') {
+                            $chart_data['TYPE'] = 'area';
+                        }
+                    }
                 }
 
             }
@@ -342,10 +1024,21 @@ class charts extends module
                             $history_table = 'phistory';
                         }
 
+                        $kind = gr('kind');
                         if ($real_depth == 0) {
                             $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
                             $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
                             $history[] = array((float)str_replace(',', '.', $val));
+                        } elseif (in_array($kind, array('range', 'delta', 'heat', 'states', 'wind', 'scatter'), true)) {
+                            $pair = null;
+                            if (gr('pair') !== '') {
+                                $pair_data = $this->pairSeries($chart, gr('pair'));
+                                if ($pair_data) {
+                                    $pair = $this->historySource($pair_data['LINKED_OBJECT'], $pair_data['LINKED_PROPERTY']);
+                                    if ($pair) $pair['DATA'] = $pair_data;
+                                }
+                            }
+                            $history = $this->kindHistory($kind, $chart_data, $history_table, $pvalue['ID'], $pair, $start_time, $end_time, $group, $diff, $chart_ui);
                         } else {
 
                             if ($group != '') {
@@ -378,35 +1071,40 @@ class charts extends module
 
                                 if (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') {
                                     $pre_data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
-                                    if ($history_type >= 1440) {
-                                        //day average
-                                        $range = 24 * 60 * 60;
-                                    } elseif ($history_type >= 60) {
-                                        //hour average
-                                        $range = 60 * 60;
-                                    } else {
-                                        //every minute
-                                        $range = 5 * 60;
+                                    // the interval follows the length of the period (at most 150 of them),
+                                    // not its unit: a one-day period counted in days gave a single average
+                                    $range = 604800;
+                                    foreach (array(300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800) as $candidate) {
+                                        if (($end_time - $start_time) / $candidate <= 150) {
+                                            $range = $candidate;
+                                            break;
+                                        }
                                     }
 
-                                    $start_time = round($start_time / $range) * $range;
+                                    // buckets start after the data0 point to keep the series sorted,
+                                    // aligned to local time like the other chart times
+                                    $start_time = (floor(($start_time + $diff) / $range) + 1) * $range - $diff;
                                     $current_time = $start_time;
                                     $avg_array = array();
                                     $data = array();
                                     $total = count($pre_data);
-                                    $avg = 0;
-                                    for ($i = 0; $i < $total; $i++) {
-                                        $data_time = $pre_data[$i]['UNX'];
-                                        if ($data_time >= $current_time) {
-                                            $avg_count = count($avg_array);
-                                            if ($avg_count > 0) {
+                                    // empty buckets keep the last known value
+                                    $avg = isset($data0['ID']) && $data0['ID'] ? (float)$data0['VALUE'] : 0;
+                                    for ($i = 0; $i <= $total; $i++) {
+                                        // one extra pass flushes buckets up to the end of the period
+                                        $data_time = ($i < $total) ? $pre_data[$i]['UNX'] : max($end_time, $current_time) + $range;
+                                        while ($data_time >= $current_time + $range) {
+                                            if (count($avg_array) > 0) {
                                                 $avg = round(array_sum($avg_array) / count($avg_array), 2);
                                             }
-                                            $data[] = array('UNX' => $current_time, 'VALUE' => $avg);
+                                            if ($current_time <= $end_time) {
+                                                $data[] = array('UNX' => $current_time, 'VALUE' => $avg);
+                                            }
                                             $current_time += $range;
                                             $avg_array = array();
-                                        } else {
-                                            $avg_array[] = $pre_data[$i]['VALUE'];
+                                        }
+                                        if ($i < $total) {
+                                            $avg_array[] = (float)str_replace(',', '.', $pre_data[$i]['VALUE']);
                                         }
                                     }
 
@@ -512,6 +1210,25 @@ class charts extends module
                 $properties = $res_properties;
             } else {
                 $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
+                $this->applyPreview($chart, $properties, $preview);
+            }
+
+            foreach ($properties as $i => $prop) {
+                list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
+                $properties[$i]['SETTINGS'] = $raw;
+                $properties[$i]['UI'] = $this->uiJson($series_ui);
+                if (is_array($preview)) {
+                    $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
+                }
+            }
+            $chart['CHART_UI'] = $this->uiJson($chart_ui);
+            $chart['UI_EXPORT'] = $chart_ui['export'];
+            if (is_array($preview)) {
+                $out['PREVIEW_QS'] = '&p_hd=' . (int)$chart['HISTORY_DEPTH'] . '&p_ht=' . (int)$chart['HISTORY_TYPE'] .
+                    '&p_ui=' . rawurlencode(json_encode(array('hagg' => $chart_ui['hagg'], 'wsec' => $chart_ui['wsec'], 'wlim' => $chart_ui['wlim'])));
+            }
+            if (gr('edit_save') && !is_array($preview)) {
+                $out['SAVE_CONFIG'] = 1;
             }
 
             if ($group != '') {
@@ -552,6 +1269,9 @@ class charts extends module
                 if (!$chart['INTERVAL']) {
                     $chart['INTERVAL'] = 15 * 60;
                 }
+            } elseif (!empty($chart_ui['refresh'])) {
+                // the update interval of the chart; the "interval" parameter of the widget stays first
+                $chart['INTERVAL'] = (int)$chart_ui['refresh'];
             } else {
                 if ($chart['HISTORY_DEPTH'] > 0) {
                     $chart['INTERVAL'] = 15 * 60;
@@ -568,6 +1288,30 @@ class charts extends module
             }
             if ($chart['FIRST_TYPE'] == 'spline_min') {
                 $chart['FIRST_TYPE'] = 'spline';
+            }
+            if ($chart['FIRST_TYPE'] == 'step') {
+                $chart['FIRST_TYPE'] = 'line';
+            }
+            if ($chart['FIRST_TYPE'] == 'delta') {
+                $chart['FIRST_TYPE'] = 'column';
+            }
+            // heatmap, xrange, windrose and scatter shape the whole chart, chosen by the first series
+            $chart['SPECIAL'] = '';
+            if ($chart['HISTORY_DEPTH'] > 0 && in_array($chart['FIRST_TYPE'], array('heatmap', 'xrange', 'windrose', 'xy'), true)) {
+                $chart['SPECIAL'] = $chart['FIRST_TYPE'];
+            }
+            if ($chart['SPECIAL'] == 'xrange') {
+                // keep a row for every series, even one without data in the period
+                $chart['STATES_MAX'] = count($properties) - 1;
+            }
+            if ($chart['SPECIAL'] == 'heatmap') {
+                // the x axis covers the whole period, one column per local day
+                $first_day = floor(($this->sessionTime($start_time, $diff) + $diff) / 86400);
+                $last_day = floor(($this->sessionTime(min($end_time, time()), $diff) + $diff) / 86400);
+                $chart['HEAT_MIN'] = $first_day * 86400 * 1000;
+                $chart['HEAT_MAX'] = ($last_day + 1) * 86400 * 1000;
+                // values fit inside the cells while there are only a few days
+                $chart['HEAT_LABELS'] = ($last_day - $first_day < 7) ? 1 : 0;
             }
 
             $prop_name = $properties[0]['LINKED_PROPERTY'];
@@ -591,9 +1335,25 @@ class charts extends module
                     $properties[$i]['TYPE'] = 'spline';
                     $properties[$i]['NO_MARKERS'] = 1;
                 }
+                $this->seriesLayout($chart, $properties, $i);
             }
             $properties[count($properties) - 1]['LAST'] = 1;
+            if ($chart['SPECIAL'] != '') {
+                // these charts are not split into group categories
+                $out['GROUP'] = '';
+                $out['GROUP_CATEGORIES'] = '';
+                $chart['MULTIPLE_AXIS'] = 0;
+            }
+            foreach ($properties as $prop) {
+                if ($prop['KIND'] == 'heat') $chart['NEED_HEATMAP'] = 1;
+                if ($prop['KIND'] == 'states') $chart['NEED_XRANGE'] = 1;
+            }
 
+            // period buttons over a history chart: the plain kind only (groups and whole-chart types have their own axis)
+            if (!empty($chart_ui['pbtn']) && $chart['HISTORY_DEPTH'] > 0 && $chart['SPECIAL'] == '' && (!isset($out['GROUP']) || $out['GROUP'] == '')) {
+                $chart['PBTN'] = 1;
+                $chart['PBTN_LIST'] = $this->periodButtons($chart['HISTORY_DEPTH'], $chart['HISTORY_TYPE']);
+            }
             if ($total == 2 && !empty($chart['MULTIPLE_AXIS'])) {
                 $properties[count($properties) - 1]['OPPOSITE'] = 1;
             }
@@ -612,6 +1372,9 @@ class charts extends module
                     }
                     $properties[$i]['NUM'] = 0;
                     $properties[$i]['LAST'] = 1;
+                    if ($properties[$i]['SIDX'] !== '') {
+                        $properties[$i]['SIDX'] = '0';
+                    }
                     $properties[$i]['OPPOSITE'] = 0;
                     $new_chart['PROPERTIES'] = array($properties[$i]);
                     $new_chart['UNIQ_ID'] = 'chart_' . rand(0, 99999);
@@ -625,13 +1388,475 @@ class charts extends module
                 $charts = array($chart);
             }
 
-            $out['CHARTS'] = $charts;
+            $out['CHARTS'] = $this->escapeForTemplates($charts);
 
         } else {
             $charts = SQLSelect("SELECT * FROM charts ORDER BY TITLE");
+            foreach ($charts as $k => $c) {
+                $charts[$k]['TITLE_HTML'] = htmlspecialchars($c['TITLE'], ENT_QUOTES, 'UTF-8');
+                $charts[$k]['SUBTITLE_HTML'] = htmlspecialchars((string)$c['SUBTITLE'], ENT_QUOTES, 'UTF-8');
+            }
             $out['CHARTS'] = $charts;
         }
 
+    }
+
+    // text placed inside a quoted JavaScript string in a template: quotes, backslashes, line breaks,
+    // "<", ">" and "&" are escaped, so a title or unit like O'Brien or </script> cannot break the page
+    function jsText($text)
+    {
+        $flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
+        $json = json_encode((string)$text, $flags);
+        if ($json === false) {
+            // invalid UTF-8: keep the valid part
+            $json = json_encode((string)@iconv('UTF-8', 'UTF-8//IGNORE', (string)$text), $flags);
+        }
+        if ($json === false) return '';
+        // json_encode leaves U+2028 and U+2029 as they are with JSON_UNESCAPED_UNICODE: old JS engines end a line there
+        return str_replace(array("\xe2\x80\xa8", "\xe2\x80\xa9"), array('\\u2028', '\\u2029'), substr($json, 1, -1));
+    }
+
+    // copies of titles, units and ids escaped for the places where the templates put them
+    function escapeForTemplates($charts)
+    {
+        foreach ($charts as $k => $chart) {
+            foreach (array('TITLE', 'SUBTITLE', 'SCATTER_X_TITLE', 'SCATTER_X_UNIT', 'SCATTER_Y_TITLE', 'SCATTER_Y_UNIT') as $key) {
+                $charts[$k][$key . '_JS'] = $this->jsText(isset($chart[$key]) ? $chart[$key] : '');
+            }
+            if (!isset($chart['PROPERTIES']) || !is_array($chart['PROPERTIES'])) continue;
+            foreach ($chart['PROPERTIES'] as $i => $prop) {
+                $charts[$k]['PROPERTIES'][$i]['TITLE_JS'] = $this->jsText(isset($prop['TITLE']) ? $prop['TITLE'] : '');
+                $charts[$k]['PROPERTIES'][$i]['UNIT_JS'] = $this->jsText(isset($prop['UNIT']) ? $prop['UNIT'] : '');
+                // ids of the id=config mode come from the address: they go into a URL inside a JS string
+                $charts[$k]['PROPERTIES'][$i]['ID_URL'] = rawurlencode(isset($prop['ID']) ? $prop['ID'] : '');
+                $charts[$k]['PROPERTIES'][$i]['PAIR_URL'] = rawurlencode(isset($prop['PAIR']) ? $prop['PAIR'] : '');
+            }
+        }
+        return $charts;
+    }
+
+    // every series type the editor offers
+    function seriesTypes()
+    {
+        return array('spline', 'spline_min', 'line', 'step', 'column', 'delta', 'area', 'area_stack', 'arearange', 'columnrange',
+            'heatmap', 'xrange', 'windrose', 'scatter', 'xy', 'gauge', 'solidgauge', 'pie', 'bar');
+    }
+
+    // how one series is drawn and which data it asks for
+    function seriesLayout(&$chart, &$properties, $i)
+    {
+        $prop = &$properties[$i];
+        $prop['KIND'] = '';
+        // series index as text: the template compares it with ""
+        $prop['SIDX'] = (string)$i;
+        $prop['PAIR'] = '';
+        $prop['STEP'] = '';
+        $special = isset($chart['SPECIAL']) ? $chart['SPECIAL'] : '';
+        if ($special == 'heatmap' || $special == 'windrose') {
+            // only the first series is drawn; windrose takes speed from the second one
+            $prop['SIDX'] = ($i == 0) ? '0' : '';
+            $prop['KIND'] = ($special == 'heatmap') ? 'heat' : 'wind';
+            if ($special == 'windrose' && $i == 0 && isset($properties[1]['ID'])) {
+                $prop['PAIR'] = $properties[1]['ID'];
+            }
+            return;
+        }
+        if ($special == 'xrange') {
+            $prop['KIND'] = 'states';
+            return;
+        }
+        if ($special == 'xy') {
+            // the first series gives X values for all others
+            if ($i == 0) {
+                $prop['SIDX'] = '';
+                $chart['SCATTER_X_TITLE'] = $prop['TITLE'];
+                $chart['SCATTER_X_UNIT'] = isset($prop['UNIT']) ? $prop['UNIT'] : '';
+            } else {
+                $prop['SIDX'] = (string)($i - 1);
+                $prop['KIND'] = 'scatter';
+                $prop['PAIR'] = $properties[0]['ID'];
+                if ($i == 1) {
+                    $chart['SCATTER_Y_TITLE'] = $prop['TITLE'];
+                    $chart['SCATTER_Y_UNIT'] = isset($prop['UNIT']) ? $prop['UNIT'] : '';
+                }
+            }
+            return;
+        }
+        if ($prop['TYPE'] == 'step') {
+            $prop['TYPE'] = 'line';
+            $prop['STEP'] = 1;
+        } elseif ($prop['TYPE'] == 'delta') {
+            $prop['TYPE'] = 'column';
+            $prop['KIND'] = 'delta';
+        } elseif ($prop['TYPE'] == 'arearange' || $prop['TYPE'] == 'columnrange') {
+            $prop['KIND'] = 'range';
+        } elseif (in_array($prop['TYPE'], array('heatmap', 'xrange', 'windrose', 'xy'), true)) {
+            // whole-chart types placed after the first series are drawn as a plain line
+            $prop['TYPE'] = 'spline';
+        }
+    }
+
+    // a second series used by windrose (speed) and scatter (X values)
+    function pairSeries($chart, $pair)
+    {
+        if (isset($chart['ID']) && is_numeric($chart['ID'])) {
+            $rec = SQLSelectOne("SELECT * FROM charts_data WHERE ID='" . (int)$pair . "' AND CHART_ID='" . (int)$chart['ID'] . "'");
+            return isset($rec['ID']) ? $rec : null;
+        }
+        $tmp = explode('.', $pair);
+        if (count($tmp) < 2) return null;
+        return array('TITLE' => $tmp[0] . '.' . $tmp[1], 'UNIT' => '', 'LINKED_OBJECT' => $tmp[0], 'LINKED_PROPERTY' => $tmp[1]);
+    }
+
+    // history table and value id of an object property
+    function historySource($object, $property)
+    {
+        $obj = getObject($object);
+        if (!is_object($obj)) return null;
+        $prop_id = $obj->getPropertyByName($property, $obj->class_id, $obj->id);
+        $pvalue = SQLSelectOne("SELECT ID FROM pvalues WHERE PROPERTY_ID='" . $prop_id . "' AND OBJECT_ID='" . $obj->id . "'");
+        if (!isset($pvalue['ID']) || !$pvalue['ID']) return null;
+        if (defined('SEPARATE_HISTORY_STORAGE') && SEPARATE_HISTORY_STORAGE == 1) {
+            $table = createHistoryTable($pvalue['ID']);
+        } else {
+            $table = 'phistory';
+        }
+        return array('TABLE' => $table, 'VALUE_ID' => $pvalue['ID']);
+    }
+
+    function historyNumber($value)
+    {
+        return (float)preg_replace('/[^\d\.\-]/', '', str_replace(',', '.', (string)$value));
+    }
+
+    // value changes in the period; the value in effect at the start is placed at the start.
+    // Bounds use FROM_UNIXTIME so they share the session clock with UNIX_TIMESTAMP(ADDED).
+    function loadPoints($table, $value_id, $start_time, $end_time)
+    {
+        $points = array();
+        $rec = SQLSelectOne("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED<=FROM_UNIXTIME(" . (int)$start_time . ") ORDER BY ADDED DESC LIMIT 1");
+        if (isset($rec['UNX'])) {
+            $points[] = array((int)$start_time, $this->historyNumber($rec['VALUE']));
+        }
+        $rows = SQLSelect("SELECT VALUE, UNIX_TIMESTAMP(ADDED) AS UNX FROM $table WHERE VALUE_ID='" . (int)$value_id . "' AND ADDED>FROM_UNIXTIME(" . (int)$start_time . ") AND ADDED<=FROM_UNIXTIME(" . (int)$end_time . ") ORDER BY ADDED");
+        foreach ($rows as $row) {
+            $points[] = array((int)$row['UNX'], $this->historyNumber($row['VALUE']));
+        }
+        return $points;
+    }
+
+    // equal intervals aligned to local time, the smallest size giving at most $limit of them
+    function bucketIntervals($start_time, $end_time, $diff, $sizes, $limit)
+    {
+        $span = max(1, $end_time - $start_time);
+        $size = end($sizes);
+        foreach ($sizes as $candidate) {
+            if ($span / $candidate <= $limit) {
+                $size = $candidate;
+                break;
+            }
+        }
+        // weeks start on Monday (the epoch was a Thursday)
+        $shift = ($size == 604800) ? 3 * 86400 : 0;
+        $t = floor(($start_time + $diff - $shift) / $size) * $size + $shift - $diff;
+        $intervals = array();
+        while ($t < $end_time) {
+            $intervals[] = array($t, $t + $size);
+            $t += $size;
+        }
+        return $intervals;
+    }
+
+    // min and max, or consumption of a growing counter, per interval
+    function bucketValues($points, $intervals, $mode)
+    {
+        $n = count($points);
+        $j = 0;
+        $carry = null;
+        $out = array();
+        foreach ($intervals as $iv) {
+            // for consumption a change exactly on the border is counted in the interval it opens
+            while ($j < $n && ($points[$j][0] < $iv[0] || ($mode == 'range' && $points[$j][0] == $iv[0]))) {
+                $carry = $points[$j][1];
+                $j++;
+            }
+            if ($mode == 'range') {
+                $vals = ($carry === null) ? array() : array($carry);
+                while ($j < $n && $points[$j][0] < $iv[1]) {
+                    $vals[] = $points[$j][1];
+                    $carry = $points[$j][1];
+                    $j++;
+                }
+                $out[] = $vals ? array(round(min($vals), 4), round(max($vals), 4)) : null;
+            } else {
+                $prev = $carry;
+                $sum = 0;
+                while ($j < $n && $points[$j][0] < $iv[1]) {
+                    $v = $points[$j][1];
+                    if ($prev !== null) {
+                        $d = $v - $prev;
+                        if ($d < 0 && $v < $prev / 2) {
+                            // the counter was reset
+                            $d = $v;
+                        }
+                        $sum += $d;
+                    }
+                    $prev = $v;
+                    $carry = $v;
+                    $j++;
+                }
+                $out[] = ($prev === null) ? null : round($sum, 4);
+            }
+        }
+        return $out;
+    }
+
+    // value of a step function at each of the given sorted times
+    function valuesAt($points, $times)
+    {
+        $n = count($points);
+        $j = 0;
+        $cur = null;
+        $out = array();
+        foreach ($times as $t) {
+            while ($j < $n && $points[$j][0] <= $t) {
+                $cur = $points[$j][1];
+                $j++;
+            }
+            $out[] = $cur;
+        }
+        return $out;
+    }
+
+    // UNIX_TIMESTAMP(ADDED) uses the session time zone, a fixed offset ($diff) set by the core,
+    // while ADDED holds local time. A real moment is moved to that clock through its local time.
+    function sessionTime($t, $diff)
+    {
+        return $t + (int)date('Z', $t) - $diff;
+    }
+
+    // the current property value closes the history, as for plain lines: it may not be in the history yet
+    function withCurrent($points, $data, $end_time, $live)
+    {
+        if (!$live || !isset($data['LINKED_OBJECT']) || $data['LINKED_OBJECT'] == '' || $data['LINKED_PROPERTY'] == '') {
+            return $points;
+        }
+        $value = getGlobal($data['LINKED_OBJECT'] . '.' . $data['LINKED_PROPERTY']);
+        if ($value === '' || $value === null) {
+            return $points;
+        }
+        $n = count($points);
+        if ($n && $points[$n - 1][0] >= $end_time) {
+            $points[$n - 1][1] = $this->historyNumber($value);
+        } else {
+            $points[] = array((int)$end_time, $this->historyNumber($value));
+        }
+        return $points;
+    }
+
+    // history prepared for range, consumption, heatmap, state, windrose and scatter series
+    function kindHistory($kind, $chart_data, $table, $value_id, $pair, $start_time, $end_time, $group, $diff, $opts = array())
+    {
+        $agg = isset($opts['hagg']) ? $opts['hagg'] : '';
+        // the period reaches the present moment, so the current value applies
+        $live = ($end_time >= time() - 60);
+        $end_time = min($end_time, time());
+        if ($group != '' && ($kind == 'range' || $kind == 'delta')) {
+            $periods = $this->getPeriods($start_time, $end_time, $group);
+            if (!$periods) return array();
+            $intervals = array();
+            foreach ($periods as $period) {
+                $intervals[] = array($this->sessionTime($period['START'], $diff), $this->sessionTime($period['END'], $diff));
+            }
+            $end_time = $this->sessionTime($end_time, $diff);
+            // one second earlier so a change right at the first border is counted
+            $points = $this->withCurrent($this->loadPoints($table, $value_id, $intervals[0][0] - 1, $end_time), $chart_data, $end_time, $live);
+            $values = $this->bucketValues($points, $intervals, $kind);
+            if ($kind == 'delta') {
+                foreach ($values as $i => $v) {
+                    if ($v === null) $values[$i] = 0;
+                }
+            }
+            return $values;
+        }
+        $start_time = $this->sessionTime($start_time, $diff);
+        $end_time = $this->sessionTime($end_time, $diff);
+        $history = array();
+        if ($kind == 'range' || $kind == 'delta') {
+            if ($kind == 'range') {
+                $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800), 100);
+            } else {
+                $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 3600, 86400, 604800), 60);
+            }
+            $points = $this->withCurrent($this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time) - 1, $end_time), $chart_data, $end_time, $live);
+            $values = $this->bucketValues($points, $intervals, $kind);
+            foreach ($intervals as $i => $iv) {
+                if ($values[$i] === null) continue;
+                $x = ($iv[0] + $diff) * 1000;
+                $history[] = ($kind == 'range') ? array($x, $values[$i][0], $values[$i][1]) : array($x, $values[$i]);
+            }
+            return $history;
+        }
+        $points = $this->withCurrent($this->loadPoints($table, $value_id, $start_time, $end_time), $chart_data, $end_time, $live);
+        if ($kind == 'heat') {
+            // time-weighted hourly averages: x is the middle of the local day, y the hour
+            $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(3600), PHP_INT_MAX);
+            $n = count($points);
+            $j = 0;
+            $cur = null;
+            foreach ($intervals as $iv) {
+                $s = max($iv[0], $start_time);
+                $e = min($iv[1], $end_time);
+                while ($j < $n && $points[$j][0] <= $s) {
+                    $cur = $points[$j][1];
+                    $j++;
+                }
+                $acc = 0;
+                $w = 0;
+                $t = $s;
+                // lowest and highest value held during the hour
+                $lo = $cur;
+                $hi = $cur;
+                while ($j < $n && $points[$j][0] < $e) {
+                    if ($cur !== null) {
+                        $acc += $cur * ($points[$j][0] - $t);
+                        $w += $points[$j][0] - $t;
+                    }
+                    $t = $points[$j][0];
+                    $cur = $points[$j][1];
+                    $lo = ($lo === null) ? $cur : min($lo, $cur);
+                    $hi = ($hi === null) ? $cur : max($hi, $cur);
+                    $j++;
+                }
+                if ($cur !== null && $e > $t) {
+                    $acc += $cur * ($e - $t);
+                    $w += $e - $t;
+                }
+                if ($w <= 0) continue;
+                $local = $iv[0] + $diff;
+                $wall = gmdate('Y-m-d H:i:s', $local);
+                if (date('Y-m-d H:i:s', strtotime($wall)) != $wall) {
+                    // this local hour was skipped by a daylight saving change
+                    continue;
+                }
+                $day = floor($local / 86400) * 86400;
+                $value = ($agg == 'min') ? $lo : (($agg == 'max') ? $hi : $acc / $w);
+                $history[] = array(($day + 43200) * 1000, (int)floor(($local - $day) / 3600), round($value, 2));
+            }
+            return $history;
+        }
+        if ($kind == 'states') {
+            // runs of one value: [from, to, value]; for on/off series only the "on" runs
+            $binary = true;
+            foreach ($points as $p) {
+                if ($p[1] != 0 && $p[1] != 1) {
+                    $binary = false;
+                    break;
+                }
+            }
+            $cur = null;
+            $from = 0;
+            foreach ($points as $p) {
+                if ($cur !== null && $p[1] == $cur) continue;
+                if ($cur !== null && ($cur != 0 || !$binary)) {
+                    $history[] = array(($from + $diff) * 1000, ($p[0] + $diff) * 1000, $cur);
+                }
+                $cur = $p[1];
+                $from = $p[0];
+            }
+            if ($cur !== null && ($cur != 0 || !$binary) && $end_time > $from) {
+                $history[] = array(($from + $diff) * 1000, ($end_time + $diff) * 1000, $cur);
+            }
+            return $history;
+        }
+        if ($kind == 'wind') {
+            // share of time per direction sector, split into speed classes when a speed series is set
+            $step = max(60, (int)ceil(($end_time - $start_time) / 1500));
+            $times = array();
+            for ($t = $start_time; $t <= $end_time; $t += $step) {
+                $times[] = $t;
+            }
+            $dirs = $this->valuesAt($points, $times);
+            $limits = array();
+            $speeds = array();
+            $unit = '';
+            if ($pair) {
+                $speeds = $this->valuesAt($this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live), $times);
+                $limits = (isset($opts['wlim']) && $opts['wlim'] !== '') ? array_map('floatval', explode(',', $opts['wlim'])) : array(1, 3, 5, 8, 11);
+                $unit = isset($pair['DATA']['UNIT']) ? trim($pair['DATA']['UNIT']) : '';
+            }
+            $sectors = (isset($opts['wsec']) && $opts['wsec'] == '8') ? 8 : 16;
+            $width = 360 / $sectors;
+            $counts = array_fill(0, count($limits) + 1, array_fill(0, $sectors, 0));
+            $total = 0;
+            foreach ($times as $k => $t) {
+                if ($dirs[$k] === null) continue;
+                $class = 0;
+                if ($pair) {
+                    if ($speeds[$k] === null) continue;
+                    while ($class < count($limits) && $speeds[$k] >= $limits[$class]) {
+                        $class++;
+                    }
+                }
+                $dir = fmod(fmod($dirs[$k], 360) + 360, 360);
+                $counts[$class][((int)floor(($dir + $width / 2) / $width)) % $sectors]++;
+                $total++;
+            }
+            if (!$total) return array();
+            foreach ($counts as $class => $row) {
+                if ($pair) {
+                    if ($class == 0) {
+                        $label = '< ' . $limits[0];
+                    } elseif ($class == count($limits)) {
+                        $label = '≥ ' . $limits[$class - 1];
+                    } else {
+                        $label = $limits[$class - 1] . '–' . $limits[$class];
+                    }
+                    $label .= ($unit != '') ? ' ' . $unit : '';
+                } else {
+                    $label = $chart_data['TITLE'];
+                }
+                $line = array($label);
+                foreach ($row as $count) {
+                    $line[] = round($count * 100 / $total, 2);
+                }
+                $history[] = $line;
+            }
+            return $history;
+        }
+        if ($kind == 'scatter') {
+            // pairs (X, this value) at every moment either of them changed
+            if (!$pair) return array();
+            $xpoints = $this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live);
+            $times = array();
+            foreach ($points as $p) $times[$p[0]] = 1;
+            foreach ($xpoints as $p) $times[$p[0]] = 1;
+            $times = array_keys($times);
+            sort($times);
+            $xs = $this->valuesAt($xpoints, $times);
+            $ys = $this->valuesAt($points, $times);
+            $index = array();
+            foreach ($times as $k => $t) {
+                if ($xs[$k] === null || $ys[$k] === null) continue;
+                $key = $xs[$k] . '|' . $ys[$k];
+                if (isset($index[$key])) {
+                    $history[$index[$key]][2]++;
+                } else {
+                    $index[$key] = count($history);
+                    $history[] = array($xs[$k], $ys[$k], 1);
+                }
+            }
+            $count = count($history);
+            if ($count > 2000) {
+                $sample = array();
+                for ($k = 0; $k < 2000; $k++) {
+                    $sample[] = $history[(int)floor($k * $count / 2000)];
+                }
+                $history = $sample;
+            }
+            return $history;
+        }
+        return $history;
     }
 
     function getPeriods($start_time, $end_time, $group)
@@ -662,9 +1887,13 @@ class charts extends module
             if ($group == 'month') {
                 $rec['END'] = strtotime(date('Y-m-t 23:59:59', $start_tm));
                 $rec['START'] = strtotime(date('Y-m-01 00:00:00', $start_tm));
-            } else {
+            } elseif ($group == 'hour') {
                 $rec['START'] = $start_tm;
                 $rec['END'] = $start_tm + $period;
+            } else {
+                // a calendar day: 23 or 25 hours when clocks change
+                $rec['START'] = $start_tm;
+                $rec['END'] = strtotime('+1 day', $start_tm);
             }
             $rec['START_TEXT'] = date('Y-m-d H:i:s', $rec['START']);
             $rec['END_TEXT'] = date('Y-m-d H:i:s', $rec['END']);
@@ -681,7 +1910,11 @@ class charts extends module
 
 
             $periods[] = $rec;
-            $start_tm += $period;
+            if ($group == 'month' || $group == 'hour') {
+                $start_tm += $period;
+            } else {
+                $start_tm = $rec['END'];
+            }
             if ($group == 'month' && date('m', $start_tm) == $old_month) {
                 $start_tm += $period;
             }
@@ -694,6 +1927,75 @@ class charts extends module
      *
      * @access public
      */
+    function exportCharts($ids)
+    {
+        $result = array('CHARTS' => array());
+        foreach ($ids as $id) {
+            $chart = SQLSelectOne("SELECT * FROM charts WHERE ID=" . (int)$id);
+            if (!isset($chart['ID'])) continue;
+            $rec = array();
+            foreach (array('TITLE', 'SUBTITLE', 'THEME', 'HISTORY_DEPTH', 'HISTORY_TYPE', 'HIGHCHARTS_SETUP') as $k) {
+                $rec[$k] = $chart[$k];
+            }
+            $rec['UI'] = $this->parseChartUi($this->chartUiValue($chart));
+            $rec['DATA'] = array();
+            $data = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID=" . (int)$chart['ID'] . " ORDER BY PRIORITY DESC, ID");
+            foreach ($data as $item) {
+                $series = array();
+                foreach (array('TITLE', 'TYPE', 'UNIT', 'LINKED_OBJECT', 'LINKED_PROPERTY', 'PRIORITY') as $k) {
+                    $series[$k] = $item[$k];
+                }
+                list($series['SETTINGS'], $series['UI']) = $this->splitSeriesSettings($item['SETTINGS']);
+                $rec['DATA'][] = $series;
+            }
+            $result['CHARTS'][] = $rec;
+        }
+        $name = count($result['CHARTS']) == 1 ? 'chart_' . $result['CHARTS'][0]['TITLE'] : 'charts';
+        $name = preg_replace('/[^\w\-]+/u', '_', $name) . '_' . date('Y_m_d__H_i') . '.json';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    function importCharts($data)
+    {
+        if (!is_array($data) || !isset($data['CHARTS']) || !is_array($data['CHARTS'])) {
+            return 0;
+        }
+        $series_types = $this->seriesTypes();
+        $themes = $this->getThemes();
+        $this->ensureUiColumn();
+        $total = 0;
+        foreach ($data['CHARTS'] as $item) {
+            if (!is_array($item) || !isset($item['TITLE']) || trim((string)$item['TITLE']) === '') continue;
+            $rec = array();
+            $rec['TITLE'] = mb_substr(trim((string)$item['TITLE']), 0, 100);
+            $rec['SUBTITLE'] = mb_substr(isset($item['SUBTITLE']) ? (string)$item['SUBTITLE'] : '', 0, 255);
+            $rec['THEME'] = (isset($item['THEME']) && in_array($item['THEME'], $themes, true)) ? $item['THEME'] : '';
+            $rec['HISTORY_DEPTH'] = isset($item['HISTORY_DEPTH']) ? max(0, (int)$item['HISTORY_DEPTH']) : 0;
+            $rec['HISTORY_TYPE'] = (isset($item['HISTORY_TYPE']) && in_array((int)$item['HISTORY_TYPE'], array(1, 60, 1440, 10080, 44640))) ? (int)$item['HISTORY_TYPE'] : 1;
+            $rec['HIGHCHARTS_SETUP'] = isset($item['HIGHCHARTS_SETUP']) ? (string)$item['HIGHCHARTS_SETUP'] : '';
+            $rec['UI_OPTIONS'] = $this->chartUiStore(isset($item['UI']) ? $item['UI'] : array());
+            $rec['ID'] = SQLInsert('charts', $rec);
+            $series_list = (isset($item['DATA']) && is_array($item['DATA'])) ? $item['DATA'] : array();
+            foreach ($series_list as $series) {
+                if (!is_array($series)) continue;
+                $srec = array('CHART_ID' => $rec['ID']);
+                $srec['TITLE'] = mb_substr(isset($series['TITLE']) ? (string)$series['TITLE'] : '', 0, 100);
+                $srec['TYPE'] = (isset($series['TYPE']) && in_array($series['TYPE'], $series_types, true)) ? $series['TYPE'] : ($rec['HISTORY_DEPTH'] ? 'spline' : 'gauge');
+                $srec['UNIT'] = mb_substr(isset($series['UNIT']) ? (string)$series['UNIT'] : '', 0, 50);
+                $srec['LINKED_OBJECT'] = mb_substr(isset($series['LINKED_OBJECT']) ? (string)$series['LINKED_OBJECT'] : '', 0, 100);
+                $srec['LINKED_PROPERTY'] = mb_substr(isset($series['LINKED_PROPERTY']) ? (string)$series['LINKED_PROPERTY'] : '', 0, 100);
+                $srec['PRIORITY'] = isset($series['PRIORITY']) ? (int)$series['PRIORITY'] : 0;
+                $srec['SETTINGS'] = $this->joinSeriesSettings(isset($series['SETTINGS']) ? (string)$series['SETTINGS'] : '', isset($series['UI']) ? $series['UI'] : array());
+                SQLInsert('charts_data', $srec);
+            }
+            $total++;
+        }
+        return $total;
+    }
+
     function search_charts(&$out)
     {
         require(DIR_MODULES . $this->name . '/charts_search.inc.php');
@@ -765,6 +2067,52 @@ class charts extends module
      * @return string|bool           Возращает относительный путь к файлу или false при ошибках.
      */
 
+    // series data for a server-side image, laid out as on the page (new types ask for prepared data)
+    function imageSeriesData($chart, $properties, $chart_config)
+    {
+        $first = isset($properties[0]['TYPE']) ? $properties[0]['TYPE'] : '';
+        $chart['SPECIAL'] = ($chart['HISTORY_DEPTH'] > 0 && in_array($first, array('heatmap', 'xrange', 'windrose', 'xy'), true)) ? $first : '';
+        $layout = $properties;
+        foreach ($layout as $i => $prop) {
+            $this->seriesLayout($chart, $layout, $i);
+        }
+        foreach ($layout as $prop) {
+            if ($prop['SIDX'] === '') continue;
+            $idx = (int)$prop['SIDX'];
+            if (!isset($chart_config->series[$idx]) || !is_object($chart_config->series[$idx])) continue;
+            $url = BASE_URL . '/ajax/charts.html?id=' . $chart['ID'] . '&prop_id=' . $prop['ID'];
+            if ($prop['KIND'] != '') {
+                $url .= '&type=' . urlencode($prop['TYPE']) . '&kind=' . $prop['KIND'];
+                if ($prop['PAIR'] !== '') {
+                    $url .= '&pair=' . urlencode($prop['PAIR']);
+                }
+            }
+            $data = json_decode(getURL($url, 0));
+            if (!is_object($data) || !isset($data->RESULT) || $data->RESULT != 'OK' || !is_array($data->HISTORY) || !count($data->HISTORY)) continue;
+            $history = $data->HISTORY;
+            if ($prop['KIND'] == 'wind') {
+                // one stacked series per speed class
+                $series = array();
+                foreach ($history as $row) {
+                    $series[] = (object)array('name' => $row[0], 'data' => array_slice($row, 1));
+                }
+                $chart_config->series = $series;
+                continue;
+            }
+            if ($prop['KIND'] == 'states') {
+                foreach ($history as $k => $p) {
+                    $history[$k] = (object)array('x' => $p[0], 'x2' => $p[1], 'y' => $idx, 'v' => $p[2]);
+                }
+            } elseif ($prop['KIND'] == 'scatter') {
+                foreach ($history as $k => $p) {
+                    $history[$k] = (object)array('x' => $p[0], 'y' => $p[1], 'count' => isset($p[2]) ? $p[2] : 1);
+                }
+            }
+            $chart_config->series[$idx]->data = $history;
+        }
+        return $chart_config;
+    }
+
     function getImage($chart_id, $chart_height = 300, $chart_width = 800, $path = false)
     {
         $chart = SQLSelectOne("SELECT * FROM charts WHERE ID='" . (int)$chart_id . "'");
@@ -782,16 +2130,7 @@ class charts extends module
 
                 // Исторические данные
                 $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
-                $total = count($properties);
-                if ($total > 0) {
-                    for ($i = 0; $i < $total; $i++) {
-                        $data = getURL(BASE_URL . '/ajax/charts.html?id=' . $chart_id . '&prop_id=' . $properties[$i]['ID'], 0);
-                        $data = json_decode($data);
-                        if ($data->RESULT == 'OK' && count($data->HISTORY) > 0) {
-                            $chart_config->series[$i]->data = $data->HISTORY;
-                        }
-                    }
-                }
+                $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
 
                 // Готовый к отправке конфиг графика
                 $chart_config = json_encode($chart_config);
@@ -1092,6 +2431,7 @@ class charts extends module
  charts: HISTORY_TYPE int(3) NOT NULL DEFAULT '1'
  charts: HIGHCHARTS_SETUP text
  charts: HIGHCHARTS_CONFIG text
+ charts: UI_OPTIONS text
  charts_data: ID int(10) unsigned NOT NULL auto_increment
  charts_data: TITLE varchar(100) NOT NULL DEFAULT ''
  charts_data: VALUE varchar(255) NOT NULL DEFAULT ''

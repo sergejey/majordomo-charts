@@ -14,12 +14,12 @@ chart: {
  },
 
  title: {
-  text: '[#TITLE#]'
+  text: '[#TITLE_JS#]'
  },
 
  [#if SUBTITLE!=""#]
   subtitle: {
-   text: '[#SUBTITLE#]'
+   text: '[#SUBTITLE_JS#]'
   },
  [#endif#]
 
@@ -40,13 +40,13 @@ chart: {
   [#begin PROPERTIES#]
   {
    labels: {
-    format: '{value} [#UNIT#]',
+    format: '{value} [#UNIT_JS#]',
     style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
     }
    },
    title: {
-    text: '[#TITLE#]',
+    text: '[#TITLE_JS#]',
     style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
     }
@@ -64,7 +64,7 @@ chart: {
  [#begin PROPERTIES#]
   {
    labels: {
-    format: '{value} [#UNIT#]',
+    format: '{value} [#UNIT_JS#]',
     style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
     }
@@ -111,11 +111,15 @@ pointFormat: '<span style="color:{series.color}">{point.y}</span>',
 series: [
  [#begin PROPERTIES#]
   {
-   name: '[#TITLE#]',
+   name: '[#TITLE_JS#]',
    type: '[#TYPE#]',
+   chartsNum: [#NUM#],
    tooltip: {
-   valueSuffix: ' [#UNIT#]',
+   valueSuffix: ' [#UNIT_JS#]',
+   [#if KIND="range"#]pointFormat: '<span style="color:{series.color}">{point.low} – {point.high}</span>',[#endif#]
+   [#if TYPE="scatter"#]headerFormat: '<span style="font-size:10px">{point.key}</span><br/>', pointFormat: '<span style="color:{series.color}">\u25CF</span> {series.name}: <b>{point.y}</b><br/>', xDateFormat: '%e.%m %H:%M',[#endif#]
   },
+  [#if STEP="1"#]step: 'left',[#endif#]
   [#if NO_MARKERS="1"#]
    marker: {
     enabled: false

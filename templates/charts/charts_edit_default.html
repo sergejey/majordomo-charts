@@ -1,5 +1,63 @@
 
 <!-- Table 'charts' edit -->
+<script type="text/javascript">
+ // show only options that apply to the chart kind: history (period > 0) or realtime (period = 0)
+ function chartsToggleMode() {
+  var f = document.forms['frmEdit'];
+  if (!f || !f.elements['history_depth']) return;
+  var realtime = (parseInt(f.elements['history_depth'].value, 10) || 0) === 0;
+  var hasGauge = '[#HAS_GAUGE#]' === '1';
+  $(f).find('[data-charts-mode]').each(function () {
+   var mode = this.getAttribute('data-charts-mode');
+   var show = (mode === 'realtime') === realtime;
+   if (show && this.getAttribute('data-charts-gauge') && !hasGauge) show = false;
+   this.style.display = show ? '' : 'none';
+  });
+ }
+ // the unit after the number agrees with it: 1 день, 2 дня, 5 дней (forms "one|few|many")
+ function chartsPluralIndex(n) {
+  n = Math.abs(parseInt(n, 10));
+  if (isNaN(n)) return 2;
+  if ('<#LANG_CHARTS_PLURAL_RULE#>' === 'slavic') {
+   if (n % 10 === 1 && n % 100 !== 11) return 0;
+   if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 1;
+   return 2;
+  }
+  return n === 1 ? 0 : 1;
+ }
+ function chartsUnitLabels() {
+  var f = document.forms['frmEdit'];
+  if (!f || !f.elements['history_depth'] || !f.elements['history_type']) return;
+  var k = chartsPluralIndex(f.elements['history_depth'].value);
+  Array.prototype.forEach.call(f.elements['history_type'].options, function (o) {
+   var forms = (o.getAttribute('data-forms') || '').split('|');
+   if (forms.length === 3) o.text = forms[k];
+  });
+ }
+ $(function () {
+  chartsToggleMode();
+  chartsUnitLabels();
+  $(document.forms['frmEdit']).on('input change', '[name=history_depth]', chartsToggleMode);
+  $(document.forms['frmEdit']).on('input change', '[name=history_depth]', chartsUnitLabels);
+ });
+ function chartsSetPeriod(depth, type) {
+  var f = document.forms['frmEdit'];
+  f.elements['history_depth'].value = depth;
+  f.elements['history_type'].value = type;
+  // a native event, so listeners added without jQuery (the live preview) see it too
+  var ev;
+  try {
+   ev = new Event('change', {bubbles: true});
+  } catch (e) {
+   ev = document.createEvent('Event');
+   ev.initEvent('change', true, true);
+  }
+  f.elements['history_type'].dispatchEvent(ev);
+  chartsToggleMode();
+  chartsUnitLabels();
+  return false;
+ }
+</script>
 <form action="?" method="post" enctype="multipart/form-data" name="frmEdit" class="form-horizontal">
 [#if OK#]
 <div class="alert alert-success"><#LANG_DATA_SAVED#></div>
@@ -22,18 +80,18 @@
 <!-- SUBTITLE (varchar) -->
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_SUBTITLE#] style="color:red;font-weight:bold"[#endif#]>
- SUBTITLE:
+ <#LANG_CHARTS_SUBTITLE#>:
  </label>
  <div class="col-lg-4"><input type="text" class="form-control" name="subtitle" value="[#SUBTITLE#]" id="subtitle"></div>
 </div>
 
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_THEME#] style="color:red;font-weight:bold"[#endif#]>
- Design theme:
+ <#LANG_THEME#>:
  </label>
  <div class="col-lg-4">
  <select name="theme" class="form-control">
-  <option value="">Default
+  <option value=""><#LANG_DEFAULT#>
   [#begin THEMES#]
   <option value="[#TITLE#]"[#if TITLE="<#THEME#>"#] selected[#endif#]>[#TITLE#]
   [#end THEMES#]
@@ -57,16 +115,322 @@
  <#LANG_PERIOD#>:
  </label>
  <div class="col-lg-4">
- <input type="text" class="form-control" name="history_depth" value="[#HISTORY_DEPTH#]" id="type">
- <select name="history_type" class="form-control">
-  <option value="1"><#LANG_MINUTES#>
-  <option value="60"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
-  <option value="1440"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
-  <option value="10080"[#if HISTORY_TYPE="10080"#] selected[#endif#]>weeks
-  <option value="44640"[#if HISTORY_TYPE="44640"#] selected[#endif#]>months
+ <div style="display:flex;gap:6px">
+ <input type="number" min="0" class="form-control" style="width:90px;flex:none" name="history_depth" value="[#HISTORY_DEPTH#]" id="history_depth">
+ <select name="history_type" class="form-control" style="flex:1;min-width:0">
+  <option value="1" data-forms="<#LANG_CHARTS_UNIT_MINUTES#>"><#LANG_MINUTES#>
+  <option value="60" data-forms="<#LANG_CHARTS_UNIT_HOURS#>"[#if HISTORY_TYPE="60"#] selected[#endif#]><#LANG_HOURS#>
+  <option value="1440" data-forms="<#LANG_CHARTS_UNIT_DAYS#>"[#if HISTORY_TYPE="1440"#] selected[#endif#]><#LANG_DAYS#>
+  <option value="10080" data-forms="<#LANG_CHARTS_UNIT_WEEKS#>"[#if HISTORY_TYPE="10080"#] selected[#endif#]><#LANG_CHARTS_WEEKS#>
+  <option value="44640" data-forms="<#LANG_CHARTS_UNIT_MONTHS#>"[#if HISTORY_TYPE="44640"#] selected[#endif#]><#LANG_CHARTS_MONTHS#>
+ </select>
+ </div>
+ <div class="btn-group btn-group-xs" style="margin-top:5px">
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(0,1);">0</button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(1,60);">1 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(6,60);">6 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(24,60);">24 <#LANG_CHARTS_SHORT_HOURS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(7,1440);">7 <#LANG_CHARTS_SHORT_DAYS#></button>
+  <button type="button" class="btn btn-default" onClick="return chartsSetPeriod(30,1440);">30 <#LANG_CHARTS_SHORT_DAYS#></button>
+ </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_group" class="form-control">
+  <option value=""><#LANG_NONE#>
+  <option value="hour"[#if UI_GROUP="hour"#] selected[#endif#]><#LANG_CHARTS_GROUP_HOUR#>
+  <option value="day"[#if UI_GROUP="day"#] selected[#endif#]><#LANG_CHARTS_GROUP_DAY#>
+  <option value="month"[#if UI_GROUP="month"#] selected[#endif#]><#LANG_CHARTS_GROUP_MONTH#>
  </select>
  </div>
 </div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GROUP_TYPE#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_gtype" class="form-control">
+  <option value=""><#LANG_CHARTS_AVG#>
+  <option value="min"[#if UI_GTYPE="min"#] selected[#endif#]><#LANG_MIN_VALUE#>
+  <option value="max"[#if UI_GTYPE="max"#] selected[#endif#]><#LANG_MAX_VALUE#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_HEIGHT#>, px:</label>
+ <div class="col-lg-4">
+  <input type="number" min="100" max="2000" step="10" class="form-control" name="ui_height" value="[#if UI_HEIGHT!="0"#][#UI_HEIGHT#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_LEGEND#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_legend" class="form-control">
+  <option value=""><#LANG_DEFAULT#>
+  <option value="top"[#if UI_LEGEND="top"#] selected[#endif#]><#LANG_CHARTS_LEGEND_TOP#>
+  <option value="right"[#if UI_LEGEND="right"#] selected[#endif#]><#LANG_CHARTS_LEGEND_RIGHT#>
+  <option value="off"[#if UI_LEGEND="off"#] selected[#endif#]><#LANG_HIDE#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_FONT#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_font" class="form-control">
+  <option value=""><#LANG_DEFAULT#>
+  <option value="system" style="font-family:-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, &#39;Helvetica Neue&#39;, Arial, sans-serif"[#if UI_FONT="system"#] selected[#endif#]><#LANG_CHARTS_FONT_SYSTEM#>
+  <option value="sans" style="font-family:Arial, Helvetica, sans-serif"[#if UI_FONT="sans"#] selected[#endif#]>Arial
+  <option value="verdana" style="font-family:Verdana, Geneva, sans-serif"[#if UI_FONT="verdana"#] selected[#endif#]>Verdana
+  <option value="tahoma" style="font-family:Tahoma, Verdana, sans-serif"[#if UI_FONT="tahoma"#] selected[#endif#]>Tahoma
+  <option value="trebuchet" style="font-family:&#39;Trebuchet MS&#39;, Verdana, sans-serif"[#if UI_FONT="trebuchet"#] selected[#endif#]>Trebuchet MS
+  <option value="condensed" style="font-family:&#39;Roboto Condensed&#39;, &#39;Arial Narrow&#39;, sans-serif-condensed, sans-serif"[#if UI_FONT="condensed"#] selected[#endif#]><#LANG_CHARTS_FONT_CONDENSED#>
+  <option value="serif" style="font-family:Georgia, &#39;Times New Roman&#39;, serif"[#if UI_FONT="serif"#] selected[#endif#]><#LANG_CHARTS_FONT_SERIF#>
+  <option value="mono" style="font-family:&#39;Roboto Mono&#39;, Consolas, &#39;Courier New&#39;, monospace"[#if UI_FONT="mono"#] selected[#endif#]><#LANG_CHARTS_FONT_MONO#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_HIDE_LABELS#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_notitle" value="1"[#if UI_NOTITLE="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_TITLE#></label></div>
+ <div class="checkbox"><label><input type="checkbox" name="ui_noatitle" value="1"[#if UI_NOATITLE="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_AXIS_TITLES#></label></div>
+ <div class="checkbox"><label><input type="checkbox" name="ui_nolabels" value="1"[#if UI_NOLABELS="1"#] checked[#endif#]> <#LANG_CHARTS_HIDE_AXIS_LABELS#></label></div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_grid" class="form-control">
+  <option value=""><#LANG_DEFAULT#>
+  <option value="xy"[#if UI_GRID="xy"#] selected[#endif#]><#LANG_CHARTS_GRID_XY#>
+  <option value="off"[#if UI_GRID="off"#] selected[#endif#]><#LANG_CHARTS_GRID_OFF#>
+ </select>
+ </div>
+</div>
+
+<style>
+ .charts-ui-color {
+  display: flex;
+ }
+ .charts-ui-color .charts-ui-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+ }
+ .charts-ui-color .charts-ui-check input {
+  margin: 0;
+ }
+ .charts-ui-color input[type=color] {
+  flex: 1;
+  height: 34px;
+  padding: 2px 4px;
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+ }
+</style>
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_gc_on" value="1"[#if UI_GC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_gc" value="[#UI_GC#]" onInput="this.form.elements['ui_gc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_WIDTH#>:</label>
+ <div class="col-lg-4">
+  <input type="number" min="1" max="5" class="form-control" name="ui_gw" value="[#if UI_GW!="0"#][#UI_GW#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_GRID_STEP#>:</label>
+ <div class="col-lg-4">
+  <input type="number" min="20" max="400" step="10" class="form-control" name="ui_gs" value="[#if UI_GS!="0"#][#UI_GS#][#endif#]" placeholder="<#LANG_DEFAULT#>">
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_WIDGET_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_bg_on" value="1"[#if UI_BG_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_bg" value="[#UI_BG#]" onInput="this.form.elements['ui_bg_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_PLOT_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_pbg_on" value="1"[#if UI_PBG_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_pbg" value="[#UI_PBG#]" onInput="this.form.elements['ui_pbg_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="history">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_PLOT_BG2#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_pbg2_on" value="1"[#if UI_PBG2_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_pbg2" value="[#UI_PBG2#]" onInput="this.form.elements['ui_pbg2_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_AXIS_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_axisc_on" value="1"[#if UI_AXISC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_axisc" value="[#UI_AXISC#]" onInput="this.form.elements['ui_axisc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TICK_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_tickc_on" value="1"[#if UI_TICKC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_tickc" value="[#UI_TICKC#]" onInput="this.form.elements['ui_tickc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_LABEL_COLOR#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_labelc_on" value="1"[#if UI_LABELC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_labelc" value="[#UI_LABELC#]" onInput="this.form.elements['ui_labelc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TOOLTIP_BG#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_ttb_on" value="1"[#if UI_TTB_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_ttb" value="[#UI_TTB#]" onInput="this.form.elements['ui_ttb_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_TOOLTIP_TEXT#>:</label>
+ <div class="col-lg-4">
+  <div class="charts-ui-color">
+   <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_ttc_on" value="1"[#if UI_TTC_ON="1"#] checked[#endif#]></label>
+   <input type="color" class="form-control" name="ui_ttc" value="[#UI_TTC#]" onInput="this.form.elements['ui_ttc_on'].checked=true;">
+  </div>
+ </div>
+</div>
+
+<div class="form-group" data-charts-mode="realtime" data-charts-gauge="1">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_DIAL#>:</label>
+ <div class="col-lg-4">
+ <select name="ui_dial" class="form-control">
+  <option value=""><#LANG_CHARTS_DIAL_AUTO#>
+  <option value="light"[#if UI_DIAL="light"#] selected[#endif#]><#LANG_CHARTS_LIGHT#>
+  <option value="dark"[#if UI_DIAL="dark"#] selected[#endif#]><#LANG_CHARTS_DARK#>
+ </select>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_EXPORT_MENU#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_export" value="1"[#if UI_EXPORT="1"#] checked[#endif#]> <#LANG_SHOW#></label></div>
+ </div>
+</div>
+
+<div class="form-group">
+ <label class="col-lg-3 control-label"><#LANG_CHARTS_CREDITS#>:</label>
+ <div class="col-lg-4">
+ <div class="checkbox"><label><input type="checkbox" name="ui_credits" value="1"[#if UI_CREDITS="1"#] checked[#endif#]> <#LANG_SHOW#></label></div>
+ </div>
+</div>
+
+<style>
+ .charts-ui-group {
+  margin: 0 0 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 4px;
+ }
+ /* rows stay inside the group frame (form-horizontal rows have negative margins) */
+ .charts-ui-group > .form-group {
+  margin-left: 0;
+  margin-right: 0;
+ }
+ .charts-ui-group > summary {
+  padding: 8px 12px;
+  font-weight: bold;
+  cursor: pointer;
+ }
+ .charts-ui-group[open] > summary {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  margin-bottom: 12px;
+ }
+ .charts-ui-group .charts-ui-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0;
+  font-weight: normal;
+ }
+ .charts-ui-group .charts-ui-inline input {
+  margin: 0;
+ }
+ .charts-ui-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+ }
+ .charts-ui-unit > input {
+  flex: 1 1 auto;
+  min-width: 0;
+ }
+ .charts-ui-unit > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  opacity: 0.8;
+ }
+ .charts-ui-group .help-block {
+  margin: 4px 0 0;
+ }
+</style>
+[#begin UI_GROUPS#]
+<details class="charts-ui-group"[#if MODE!=""#] data-charts-mode="[#MODE#]"[#endif#]>
+ <summary>[#TITLE#]</summary>
+ [#begin FIELDS#]
+ <div class="form-group"[#if MODE!=""#] data-charts-mode="[#MODE#]"[#endif#]>
+  <label class="col-lg-3 control-label">[#if CHECK!="1"#][#LABEL#]:[#endif#]</label>
+  <div class="col-lg-4">[#CONTROL#][#if HINT!=""#]<p class="help-block"><small>[#HINT#]</small></p>[#endif#]</div>
+ </div>
+ [#end FIELDS#]
+</details>
+[#end UI_GROUPS#]
 
 <div class="form-group">
  <label class="col-lg-3 control-label"[#if ERR_THEME#] style="color:red;font-weight:bold"[#endif#]>
@@ -92,6 +456,7 @@
  <a href="?data_source=<#DATA_SOURCE#>" class="btn btn-default "><#LANG_CANCEL#></a>
 
  [#if ID!=""#]
+ <a class="btn btn-default" href="?id=<#ID#>&view_mode=export_charts"><i class="glyphicon glyphicon-export"></i> <#LANG_EXPORT#></a>
  <a class="btn btn-default" href="?id=<#ID#>&view_mode=clone_charts" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')"><#LANG_MAKE_COPY#></a>
  <a class="btn btn-default" href="?view_mode=delete_charts&id=<#ID#>" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')"><#LANG_DELETE#></a>
  [#endif ID#]

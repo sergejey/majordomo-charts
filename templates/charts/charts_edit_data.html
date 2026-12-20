@@ -1,5 +1,27 @@
 
 <!-- Table 'charts' edit -->
+<script type="text/javascript">
+ // show only settings that apply to the series type selected in its row
+ function chartsToggleSeriesFields(id) {
+  var f = document.forms['frmEdit'];
+  var sel = f && f.elements['type' + id];
+  var panel = document.getElementById('settings_row' + id);
+  if (!sel || !panel) return;
+  var type = sel.value;
+  $(panel).find('[data-types]').each(function () {
+   this.style.display = (' ' + this.getAttribute('data-types') + ' ').indexOf(' ' + type + ' ') >= 0 ? '' : 'none';
+  });
+ }
+ $(function () {
+  $('.charts-series-panel').each(function () {
+   var id = this.getAttribute('data-series');
+   chartsToggleSeriesFields(id);
+   $(document.forms['frmEdit'].elements['type' + id]).on('change', function () {
+    chartsToggleSeriesFields(id);
+   });
+  });
+ });
+</script>
 <form action="?" method="post" enctype="multipart/form-data" name="frmEdit" class="form-horizontal">
 [#if OK#]
 <div class="alert alert-success"><#LANG_DATA_SAVED#></div>
@@ -11,9 +33,147 @@
 [#if ID=""#]
 <legend><#LANG_NEW_RECORD#></legend>
 [#endif ID#]
+<style>
+ .charts-series-table input[type=text], .charts-series-table select {
+  width: 100%;
+  min-width: 110px;
+ }
+ .charts-series-scroll {
+  margin-bottom: 15px !important;
+  padding-bottom: 6px;
+ }
+ .charts-series-table {
+  margin-bottom: 0;
+ }
+ .charts-series-table td {
+  position: relative;
+  vertical-align: middle !important;
+ }
+ .charts-series-table td .btn {
+  white-space: nowrap;
+ }
+ .charts-series-table .select2-container .select2-selection--single {
+  height: 30px;
+  font-size: 12px;
+ }
+ .charts-series-table .select2-container .select2-selection--single .select2-selection__rendered {
+  line-height: 28px;
+ }
+ .charts-series-table .select2-container .select2-selection--single .select2-selection__arrow {
+  height: 28px;
+ }
+ @media (max-width: 991px) {
+  .charts-series-table .input-sm, .charts-series-table .select2-container .select2-selection--single {
+   height: 32px;
+  }
+  .charts-series-table .select2-container .select2-selection--single .select2-selection__rendered {
+   line-height: 30px;
+  }
+  .charts-series-table .select2-container .select2-selection--single .select2-selection__arrow {
+   height: 30px;
+  }
+ }
+ .charts-ui label {
+  display: block;
+  margin-bottom: 4px;
+ }
+ .charts-ui-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 15px;
+  margin-bottom: 12px;
+ }
+ .charts-ui-wide {
+  grid-column: span 2;
+ }
+ .charts-ui .charts-ui-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0;
+  font-weight: normal;
+ }
+ .charts-ui-inline input {
+  margin: 0;
+  flex: none;
+ }
+ .charts-ui-color {
+  display: flex;
+ }
+ .charts-ui .charts-ui-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+ }
+ .charts-ui-check input {
+  margin: 0;
+ }
+ .charts-ui-color input[type=color] {
+  flex: 1;
+  border-radius: 0 4px 4px 0;
+ }
+ .charts-ui input[type=color] {
+  height: 34px;
+  padding: 2px 4px;
+  cursor: pointer;
+ }
+ .charts-ui-zone {
+  display: grid;
+  grid-template-columns: 16px auto minmax(60px, 110px) auto minmax(60px, 110px) 60px;
+  justify-content: start;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+ }
+ .charts-ui-zone input[type=checkbox] {
+  margin: 0;
+ }
+ .charts-ui-line {
+  grid-template-columns: 16px auto minmax(60px, 110px) minmax(80px, 200px) 60px;
+ }
+ .charts-ui-band {
+  grid-template-columns: 16px auto minmax(60px, 110px) auto minmax(60px, 110px) minmax(80px, 200px) 60px;
+ }
+ .charts-ui-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+ }
+ .charts-ui-unit > input {
+  flex: 1 1 auto;
+  min-width: 0;
+ }
+ .charts-ui-unit > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  opacity: 0.8;
+ }
+ @media (max-width: 767px) {
+  .charts-ui-band {
+   grid-template-columns: 16px auto minmax(50px, 1fr) auto minmax(50px, 1fr);
+  }
+  .charts-ui-band input[type=text]:not([inputmode]) {
+   grid-column: 2 / span 3;
+  }
+ }
+ @media (max-width: 767px) {
+  .charts-ui-grid {
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+ }
+</style>
 <div class="form-group">
-<div>
-<table class="table table-stripped">
+<div class="col-xs-12">
+<div class="table-responsive charts-series-scroll">
+<table class="table table-stripped charts-series-table">
  <tr>
   <td><#LANG_TITLE#></td>
   <td><#LANG_UNIT#></td>
@@ -25,33 +185,42 @@
   <td>&nbsp;</td>
  </tr>
  [#begin PROPERTIES#]
- <tr>
-  <td valign="top"><input type="text" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
-  <td valign="top"><input type="text" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
-  <td valign="top"><select name="type[#ID#]">
+ <tr data-chart-series="[#ID#]">
+  <td valign="top"><input type="text" class="form-control input-sm" name="title[#ID#]" id="title[#ID#]" value="[#TITLE#]"></td>
+  <td valign="top"><input type="text" class="form-control input-sm" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
+  <td valign="top"><select class="form-control input-sm" name="type[#ID#]">
     [#if "<#HISTORY_DEPTH#>"!="0"#]
     <option value="spline">Spline
     <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
+    <option value="line"[#if TYPE="line"#] selected[#endif#]><#LANG_CHARTS_TYPE_LINE#>
+    <option value="step"[#if TYPE="step"#] selected[#endif#]><#LANG_CHARTS_TYPE_STEP#>
     <option value="column"[#if TYPE="column"#] selected[#endif#]>Column
+    <option value="delta"[#if TYPE="delta"#] selected[#endif#]><#LANG_CHARTS_TYPE_DELTA#>
     <option value="area"[#if TYPE="area"#] selected[#endif#]>Area
     <option value="area_stack"[#if TYPE="area_stack"#] selected[#endif#]>Area (Stacking)
+    <option value="arearange"[#if TYPE="arearange"#] selected[#endif#]><#LANG_CHARTS_TYPE_AREARANGE#>
+    <option value="columnrange"[#if TYPE="columnrange"#] selected[#endif#]><#LANG_CHARTS_TYPE_COLUMNRANGE#>
+    <option value="heatmap"[#if TYPE="heatmap"#] selected[#endif#]><#LANG_CHARTS_TYPE_HEATMAP#>
+    <option value="xrange"[#if TYPE="xrange"#] selected[#endif#]><#LANG_CHARTS_TYPE_XRANGE#>
+    <option value="windrose"[#if TYPE="windrose"#] selected[#endif#]><#LANG_CHARTS_TYPE_WINDROSE#>
+    <option value="scatter"[#if TYPE="scatter"#] selected[#endif#]><#LANG_CHARTS_TYPE_SCATTER#>
+    <option value="xy"[#if TYPE="xy"#] selected[#endif#]><#LANG_CHARTS_TYPE_XY#>
 	[#else#]
 	<option value="gauge">Gauge
 	<option value="solidgauge"[#if TYPE="solidgauge"#] selected[#endif#]>Solid Gauge
     <option value="pie"[#if TYPE="pie"#] selected[#endif#]>Pie
+    <option value="bar"[#if TYPE="bar"#] selected[#endif#]><#LANG_CHARTS_TYPE_BAR#>
 	[#endif#]
    </select>
    </td>
   <td>
-  <a href="#" onClick='$("#settings[#ID#]").toggle();return false;'><#LANG_SHOW#></a>
-  <div id='settings[#ID#]' style="display:none">
-  <textarea name="settings[#ID#]">[#SETTINGS#]</textarea>
-  </div></td>
+  <a href="#" class="btn btn-default btn-sm" onClick='var p=$("#settings_row[#ID#]").toggle();if(p.is(":visible"))p[0].scrollIntoView({behavior:"smooth",block:"start"});return false;'><i class="glyphicon glyphicon-cog"></i> <#LANG_SETUP#></a>
+  </td>
   <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
   <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="200"#]
-  <td valign="top"><input type="text" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
-  <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i></td>
+  <td valign="top"><input type="text" class="form-control input-sm" name="priority[#ID#]" id="priority[#ID#]" value="[#PRIORITY#]"></td>
+  <td><a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default btn-sm" title="<#LANG_DELETE#>"><i class="glyphicon glyphicon-remove"></i></a></td>
  </tr>
  [#end PROPERTIES#]
  <tr>
@@ -59,7 +228,101 @@
    <#LANG_ADD#>: <input type="text" name="title_new" value="">
   </td>
  </tr>
-</table> 
+</table>
+</div>
+[#if "<#HISTORY_DEPTH#>"!="0"#]
+<p class="help-block"><small><#LANG_CHARTS_TYPE_HINT#></small></p>
+[#endif#]
+[#begin PROPERTIES#]
+<div id="settings_row[#ID#]" class="panel panel-default charts-series-panel" data-series="[#ID#]" style="display:none">
+ <div class="panel-heading"><i class="glyphicon glyphicon-cog"></i> [#TITLE#]</div>
+ <div class="panel-body charts-ui">
+   <div class="charts-ui-grid">
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange scatter xy solidgauge">
+     <label><#LANG_COLOR#></label>
+     <div class="charts-ui-color">
+      <label class="form-control charts-ui-check" title="<#LANG_CHARTS_CUSTOM#>"><input type="checkbox" name="ui_color_on[#ID#]" value="1"[#if UI_COLOR_ON="1"#] checked[#endif#]></label>
+      <input type="color" class="form-control" name="ui_color[#ID#]" value="[#UI_COLOR#]" onInput="this.form.elements['ui_color_on[#ID#]'].checked=true;">
+     </div>
+    </div>
+    <div data-types="spline spline_min line step area area_stack arearange">
+     <label><#LANG_CHARTS_LINE_WIDTH#></label>
+     <input type="number" min="0" max="10" class="form-control" name="ui_width[#ID#]" value="[#UI_WIDTH#]" placeholder="<#LANG_DEFAULT#>">
+    </div>
+    <div data-types="spline line step area area_stack arearange">
+     <label><#LANG_CHARTS_MARKERS#></label>
+     <select class="form-control" name="ui_markers[#ID#]">
+      <option value=""><#LANG_DEFAULT#>
+      <option value="on"[#if UI_MARKERS="on"#] selected[#endif#]><#LANG_ON#>
+      <option value="off"[#if UI_MARKERS="off"#] selected[#endif#]><#LANG_OFF#>
+     </select>
+    </div>
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge pie">
+     <label><#LANG_CHARTS_DECIMALS#></label>
+     <input type="number" min="0" max="6" class="form-control" name="ui_decimals[#ID#]" value="[#UI_DECIMALS#]" placeholder="<#LANG_DEFAULT#>">
+    </div>
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge">
+     <label><#LANG_MIN_VALUE#></label>
+     <input type="text" inputmode="decimal" class="form-control" name="ui_min[#ID#]" value="[#UI_MIN#]">
+    </div>
+    <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge">
+     <label><#LANG_MAX_VALUE#></label>
+     <input type="text" inputmode="decimal" class="form-control" name="ui_max[#ID#]" value="[#UI_MAX#]">
+    </div>
+    <div class="charts-ui-wide" data-types="area area_stack arearange solidgauge">
+     <label><#LANG_CHARTS_GRADIENT#></label>
+     <label class="charts-ui-inline"><input type="checkbox" name="ui_gradient[#ID#]" value="1"[#if UI_GRADIENT="1"#] checked[#endif#]> <small><#LANG_CHARTS_GRADIENT_HINT#></small></label>
+    </div>
+    [#begin UI_FIELDS#]
+    <div class="[#if WIDE="1"#]charts-ui-wide[#endif#]" data-types="[#TYPES#]">
+     <label>[#if CHECK!="1"#][#LABEL#][#else#]&nbsp;[#endif#]</label>
+     [#CONTROL#]
+     [#if HINT!=""#]<small class="help-block">[#HINT#]</small>[#endif#]
+    </div>
+    [#end UI_FIELDS#]
+   </div>
+   <div data-types="spline spline_min line step column delta area area_stack arearange columnrange scatter">
+   <label><#LANG_CHARTS_REF_LINES#></label>
+   [#begin LINES#]
+   <div class="charts-ui-zone charts-ui-line">
+    <input type="checkbox" name="ui_lines_on[#PID#][]" value="[#N#]"[#if ON="1"#] checked[#endif#]>
+    <span>=</span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_lines_value[#PID#][[#N#]]" value="[#VALUE#]" onInput="this.form.elements['ui_lines_on[#PID#][]'][[#N#]].checked=true;">
+    <input type="text" class="form-control" name="ui_lines_label[#PID#][[#N#]]" value="[#LABEL#]" placeholder="<#LANG_CHARTS_LINE_LABEL#>">
+    <input type="color" class="form-control" name="ui_lines_color[#PID#][[#N#]]" value="[#COLOR#]">
+   </div>
+   [#end LINES#]
+   <label><#LANG_CHARTS_REF_BANDS#></label>
+   [#begin BANDS#]
+   <div class="charts-ui-zone charts-ui-band">
+    <input type="checkbox" name="ui_bands_on[#PID#][]" value="[#N#]"[#if ON="1"#] checked[#endif#]>
+    <span><#LANG_CHARTS_FROM#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_bands_from[#PID#][[#N#]]" value="[#FROM#]" onInput="this.form.elements['ui_bands_on[#PID#][]'][[#N#]].checked=true;">
+    <span><#LANG_CHARTS_TO#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_bands_to[#PID#][[#N#]]" value="[#TO#]" onInput="this.form.elements['ui_bands_on[#PID#][]'][[#N#]].checked=true;">
+    <input type="text" class="form-control" name="ui_bands_label[#PID#][[#N#]]" value="[#LABEL#]" placeholder="<#LANG_CHARTS_LINE_LABEL#>">
+    <input type="color" class="form-control" name="ui_bands_color[#PID#][[#N#]]" value="[#COLOR#]">
+   </div>
+   [#end BANDS#]
+   </div>
+   <div data-types="spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge">
+   <label><#LANG_CHARTS_ZONES#></label>
+   [#begin ZONES#]
+   <div class="charts-ui-zone">
+    <input type="checkbox" name="ui_zon[#PID#][]" value="[#Z#]"[#if ON="1"#] checked[#endif#]>
+    <span><#LANG_CHARTS_FROM#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_zfrom[#PID#][[#Z#]]" value="[#FROM#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+    <span><#LANG_CHARTS_TO#></span>
+    <input type="text" inputmode="decimal" class="form-control" name="ui_zto[#PID#][[#Z#]]" value="[#TO#]" onInput="this.form.elements['ui_zon[#PID#][]'][[#Z#]].checked=true;">
+    <input type="color" class="form-control" name="ui_zcolor[#PID#][[#Z#]]" value="[#COLOR#]">
+   </div>
+   [#end ZONES#]
+   </div>
+   <label style="margin-top:10px"><#LANG_CHARTS_RAW#></label>
+   <textarea class="form-control" rows="3" name="settings[#ID#]">[#SETTINGS#]</textarea>
+ </div>
+</div>
+[#end PROPERTIES#]
 </div>
 </div>
 <div class="form-group">

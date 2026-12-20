@@ -17,12 +17,12 @@ accessibility: {
 },
 
 title: {
- text: '[#TITLE#]'
+ text: '[#TITLE_JS#]'
 },
 
 [#if SUBTITLE!=""#]
 subtitle: {
- text: '<#SUBTITLE#>'
+ text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -32,7 +32,10 @@ pane: {
  background: [{
   backgroundColor: {
    linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-   stops: [
+   stops: chartsThemeIsDark() ? [
+    [0, '#666'],
+    [1, '#222']
+   ] : [
     [0, '#FFF'],
     [1, '#333']
    ]
@@ -43,7 +46,10 @@ pane: {
   {
    backgroundColor: {
    linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-   stops: [
+   stops: chartsThemeIsDark() ? [
+    [0, '#222'],
+    [1, '#666']
+   ] : [
     [0, '#333'],
     [1, '#FFF']
    ]
@@ -51,11 +57,13 @@ pane: {
    borderWidth: 1,
    outerRadius: '107%'
   },
-  {
+  chartsThemeIsDark() ? {
+   backgroundColor: '#2f2f31'
+  } : {
    // default background
   },
   {
-   backgroundColor: '#DDD',
+   backgroundColor: chartsThemeIsDark() ? '#555' : '#DDD',
    borderWidth: 0,
    outerRadius: '105%',
    innerRadius: '103%'
@@ -63,19 +71,26 @@ pane: {
   ]
  },
 
+plotOptions: chartsThemeIsDark() ? {
+ gauge: {
+  dial: { backgroundColor: '#E0E0E3', borderColor: '#E0E0E3' },
+  pivot: { backgroundColor: '#E0E0E3', borderColor: '#E0E0E3' }
+ }
+} : {},
+
 yAxis: [
 [#begin PROPERTIES#]
 {
 [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
 labels: {
-format: '{value} [#UNIT#]',
+format: '{value} [#UNIT_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 },
 rotation: 'auto'
 },
 title: {
-text: '[#TITLE#]',
+text: '[#TITLE_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 }
@@ -88,10 +103,10 @@ color: Highcharts.getOptions().colors[[#NUM#]]
 series: [
 [#begin PROPERTIES#]
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 type: '[#TYPE#]',
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
 yAxis: [#NUM#],
 data: []
@@ -118,11 +133,11 @@ enabled: false
 },
 
 title: {
-text: '[#TITLE#]'
+text: '[#TITLE_JS#]'
 },
 [#if SUBTITLE!=""#]
 subtitle: {
-text: '<#SUBTITLE#>'
+text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -146,7 +161,7 @@ size: '100%',
 startAngle: -90,
 endAngle: 90,
 background: {
-backgroundColor: (Highcharts.theme && Highcharts.theme.background2) || '#EEE',
+backgroundColor: (Highcharts.theme && Highcharts.theme.background2) || (chartsThemeIsDark() ? '#505053' : '#EEE'),
 innerRadius: '60%',
 outerRadius: '100%',
 shape: 'arc'
@@ -165,7 +180,7 @@ tickPixelInterval: 400,
 tickWidth: 0,
 [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
 labels: {
-format: '{value} [#UNIT#]',
+format: '{value} [#UNIT_JS#]',
 y: 16,
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
@@ -173,7 +188,7 @@ color: Highcharts.getOptions().colors[[#NUM#]]
 },
 title: {
 y: -90,
-text: '[#TITLE#]',
+text: '[#TITLE_JS#]',
 style: {
 color: Highcharts.getOptions().colors[[#NUM#]]
 }
@@ -189,16 +204,16 @@ enabled: false
 series: [
 [#begin PROPERTIES#]
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 type: '[#TYPE#]',
 dataLabels: {
 format: '<div style="text-align:center"><span style="font-size:25px;color:' +
-                    ((Highcharts.theme && Highcharts.theme.contrastTextColor) || 'black') + '">{y}</span><br/>' +
-    '<span style="font-size:12px;color:silver">[#UNIT#]</span></div>',
+                    ((Highcharts.theme && Highcharts.theme.contrastTextColor) || (chartsThemeIsDark() ? '#E0E0E3' : 'black')) + '">{y}</span><br/>' +
+    '<span style="font-size:12px;color:silver">[#UNIT_JS#]</span></div>',
 
 },
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
 
 yAxis: [#NUM#],
@@ -227,11 +242,11 @@ enabled: false
 },
 
 title: {
-text: '[#TITLE#]'
+text: '[#TITLE_JS#]'
 },
 [#if SUBTITLE!=""#]
 subtitle: {
-text: '<#SUBTITLE#>'
+text: '[#SUBTITLE_JS#]'
 },
 [#endif#]
 
@@ -256,10 +271,71 @@ showInLegend: true,
 },
 series: [
 {
-name: '[#TITLE#]',
+name: '[#TITLE_JS#]',
 tooltip: {
-valueSuffix: ' [#UNIT#]'
+valueSuffix: ' [#UNIT_JS#]'
 },
+data: []
+}
+]
+}
+[#endif FIRST_TYPE#]
+
+[#if FIRST_TYPE="bar"#]
+config[#UNIQ_ID#] = {
+
+chart: {
+type: 'bar',
+renderTo: 'container_[#UNIQ_ID#]',
+events: {
+load: requestMultiData[#UNIQ_ID#]
+}
+},
+
+accessibility: {
+enabled: false
+},
+
+title: {
+text: '[#TITLE_JS#]'
+},
+[#if SUBTITLE!=""#]
+subtitle: {
+text: '[#SUBTITLE_JS#]'
+},
+[#endif#]
+
+xAxis: {
+type: 'category'
+},
+
+yAxis: {
+title: {
+text: ''
+}
+},
+
+legend: {
+enabled: false
+},
+
+tooltip: {
+headerFormat: '',
+pointFormat: '{point.name}: <b>{point.y} {point.unit}</b>'
+},
+
+plotOptions: {
+bar: {
+colorByPoint: true,
+dataLabels: {
+enabled: true,
+format: '{point.y} {point.unit}'
+}
+}
+},
+series: [
+{
+name: '[#TITLE_JS#]',
 data: []
 }
 ]

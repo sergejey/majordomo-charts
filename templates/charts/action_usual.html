@@ -1,9 +1,9 @@
 [#if ID=""#]
  [#begin CHARTS#]
  <p>
-  <big><b><a href="?id=[#ID#]&from_list=1">[#TITLE#]</a></b></big>
+  <big><b><a href="?id=[#ID#]&from_list=1">[#TITLE_HTML#]</a></b></big>
   [#if SUBTITLE!=""#]
-  <br>[#SUBTITLE#]
+  <br>[#SUBTITLE_HTML#]
   [#endif#]
  </p>
  [#end CHARTS#]
@@ -24,9 +24,1153 @@
   document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/themes/[#THEME#].js"><\/script>');
 [#endif THEME#]
  }
+[#if UI_EXPORT="1"#]
+ if (!window.HighchartsExportIsLoaded) {
+  window.HighchartsExportIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/exporting.js"><\/script>');
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/offline-exporting.js"><\/script>');
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/export-data.js"><\/script>');
+ }
+[#endif UI_EXPORT#]
+[#if NEED_HEATMAP="1"#]
+ if (!window.HighchartsHeatmapIsLoaded) {
+  window.HighchartsHeatmapIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/heatmap.js"><\/script>');
+ }
+[#endif NEED_HEATMAP#]
+[#if NEED_XRANGE="1"#]
+ if (!window.HighchartsXrangeIsLoaded) {
+  window.HighchartsXrangeIsLoaded = true;
+  document.write('<script src="<#ROOTHTML#>3rdparty/highcharts/modules/xrange.js"><\/script>');
+ }
+[#endif NEED_XRANGE#]
+ // true when the loaded Highcharts theme has a dark chart background
+ function chartsColorIsDark(color) {
+  if (color && color.stops) color = color.stops[0][1];
+  if (typeof color !== 'string') return false;
+  var c = Highcharts.color(color).rgba;
+  return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 128;
+ }
+ function chartsThemeIsDark() {
+  if (window.chartsDialMode === 'dark') return true;
+  if (window.chartsDialMode === 'light') return false;
+  return chartsColorIsDark(Highcharts.getOptions().chart.backgroundColor);
+ }
+ // builds a real .xlsx (zip of SpreadsheetML parts, stored without compression) from the chart data
+ function chartsXlsxEscape(v) {
+  return String(v).replace(/[&<>"]/g, function (c) {
+   return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+  }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+ }
+ function chartsXlsxColumn(n) {
+  var s = '';
+  for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+ }
+ function chartsZip(files) {
+  var crcTable = chartsZip.table;
+  if (!crcTable) {
+   crcTable = chartsZip.table = [];
+   for (var n = 0; n < 256; n++) {
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[n] = c >>> 0;
+   }
+  }
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+  function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+  function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  files.forEach(function (f) {
+   var name = enc.encode(f.name), data = enc.encode(f.data), crc = 0xFFFFFFFF;
+   for (var i = 0; i < data.length; i++) crc = crcTable[(crc ^ data[i]) & 255] ^ (crc >>> 8);
+   crc = (crc ^ 0xFFFFFFFF) >>> 0;
+   var common = [].concat(u16(20), u16(0), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+   var local = new Uint8Array([].concat(u32(0x04034b50), common));
+   parts.push(local, name, data);
+   central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(offset))), name);
+   offset += local.length + name.length + data.length;
+  });
+  var size = 0;
+  central.forEach(function (p) { size += p.length; });
+  var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(size), u32(offset), u16(0)));
+  return new Blob(parts.concat(central, [end]), {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ }
+ function chartsDownloadXlsx(chart) {
+  var rows = chart.getDataRows(), xAxis = chart.xAxis && chart.xAxis[0], time = chart.time;
+  var isDate = !!(xAxis && xAxis.dateTime);
+  var sheet = [], widths = [];
+  rows.forEach(function (row, r) {
+   var cells = [];
+   row.forEach(function (v, c) {
+    var ref = chartsXlsxColumn(c) + (r + 1), cell;
+    if (r === 0) {
+     cell = '<c r="' + ref + '" t="inlineStr" s="2"><is><t>' + chartsXlsxEscape(v) + '</t></is></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    } else if (c === 0 && isDate && typeof row.x === 'number') {
+     var d = new time.Date(row.x);
+     var shown = Date.UTC(time.get('FullYear', d), time.get('Month', d), time.get('Date', d), time.get('Hours', d), time.get('Minutes', d), time.get('Seconds', d));
+     cell = '<c r="' + ref + '" s="1"><v>' + (shown / 86400000 + 25569) + '</v></c>';
+     widths[c] = Math.max(widths[c] || 0, 19);
+    } else if (typeof v === 'number' && isFinite(v)) {
+     cell = '<c r="' + ref + '"><v>' + v + '</v></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    } else if (v === null || v === undefined || v === '') {
+     cell = '';
+    } else {
+     cell = '<c r="' + ref + '" t="inlineStr"><is><t>' + chartsXlsxEscape(v) + '</t></is></c>';
+     widths[c] = Math.max(widths[c] || 0, String(v).length);
+    }
+    cells.push(cell);
+   });
+   sheet.push('<row r="' + (r + 1) + '">' + cells.join('') + '</row>');
+  });
+  var cols = widths.map(function (w, i) {
+   return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(60, Math.max(10, w + 2)) + '" customWidth="1"/>';
+  }).join('');
+  var head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var ns = 'http://schemas.openxmlformats.org/';
+  var blob = chartsZip([
+   {name: '[Content_Types].xml', data: head + '<Types xmlns="' + ns + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+   {name: '_rels/.rels', data: head + '<Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+   {name: 'xl/workbook.xml', data: head + '<workbook xmlns="' + ns + 'spreadsheetml/2006/main" xmlns:r="' + ns + 'officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+   {name: 'xl/_rels/workbook.xml.rels', data: head + '<Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + ns + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+   {name: 'xl/styles.xml', data: head + '<styleSheet xmlns="' + ns + 'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
+   {name: 'xl/worksheets/sheet1.xml', data: head + '<worksheet xmlns="' + ns + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + cols + '</cols><sheetData>' + sheet.join('') + '</sheetData></worksheet>'}
+  ]);
+  var url = (window.URL || window.webkitURL).createObjectURL(blob);
+  Highcharts.downloadURL(url, chart.getFilename() + '.xlsx');
+  setTimeout(function () { (window.URL || window.webkitURL).revokeObjectURL(url); }, 10000);
+ }
+ // large histories: draw min/max per pixel column, keep full data for zoom and export
+ function chartsDecimate(data, width, min, max) {
+  if (!Highcharts.isArray(data) || data.length <= Math.max(1000, width * 4) || !Highcharts.isArray(data[0]) || data[0].length !== 2) {
+   return data;
+  }
+  var x0 = data[0][0], span = (data[data.length - 1][0] - x0) || 1, coarse = span / width;
+  var zoomed = (typeof min === 'number' && typeof max === 'number' && max > min);
+  var fine = zoomed ? (max - min) / width : coarse;
+  var out = [], key = null, lo = null, hi = null;
+  function flush() {
+   if (!lo) return;
+   if (lo === hi) {
+    out.push(lo);
+   } else if (lo[0] <= hi[0]) {
+    out.push(lo, hi);
+   } else {
+    out.push(hi, lo);
+   }
+  }
+  for (var i = 0; i < data.length; i++) {
+   var p = data[i];
+   if (p[1] === null) {
+    flush();
+    key = null;
+    lo = hi = null;
+    out.push(p);
+    continue;
+   }
+   var inside = zoomed && p[0] >= min && p[0] <= max;
+   var k = inside ? 'i' + Math.floor((p[0] - min) / fine) : 'o' + Math.floor((p[0] - x0) / coarse);
+   if (k !== key) {
+    flush();
+    key = k;
+    lo = hi = p;
+   } else {
+    if (p[1] < lo[1]) lo = p;
+    if (p[1] > hi[1]) hi = p;
+   }
+  }
+  flush();
+  return out;
+ }
+ function chartsSetHistory(series, data, kind, idx) {
+  if (!series) return;
+  var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
+  if (kind === 'states') {
+   // [from, to, value] runs become bars on row idx; on/off keeps the series colour,
+   // other values get a colour each (a few values) or a blue-to-red scale (many values)
+   var values = [];
+   data.forEach(function (p) {
+    if (values.indexOf(p[2]) < 0) values.push(p[2]);
+   });
+   values.sort(function (a, b) { return a - b; });
+   series.chartsBinary = (values.length === 1 && values[0] === 1);
+   var palette = chart.options.colors || Highcharts.getOptions().colors || [];
+   var names = series.options.chartsStates || {};
+   var colorOf = function (v) {
+    if (names[v] && names[v].color) return names[v].color;
+    if (series.chartsBinary) return undefined;
+    var n = values.indexOf(v);
+    if (values.length <= Math.min(8, palette.length)) return palette[n];
+    var r = n / (values.length - 1);
+    return r < 0.5 ? Highcharts.color('#3060cf').tweenTo(Highcharts.color('#fffbbc'), r * 2)
+     : Highcharts.color('#fffbbc').tweenTo(Highcharts.color('#c4463a'), (r - 0.5) * 2);
+   };
+   series.setData(data.map(function (p) {
+    var point = {x: p[0], x2: p[1], y: idx, v: p[2]};
+    if (names[p[2]] && names[p[2]].label !== '') point.vl = names[p[2]].label;
+    var c = colorOf(p[2]);
+    if (c) point.color = c;
+    return point;
+   }));
+   return;
+  }
+  if (kind === 'wind') {
+   // one stacked series per speed class: [label, share per sector...];
+   // speed classes go from light to dark so that a stronger wind reads as a darker colour
+   var windColor = function (n) {
+    if (data.length < 2) return undefined;
+    var r = n / (data.length - 1);
+    return r < 0.5 ? Highcharts.color('#c6e2f7').tweenTo(Highcharts.color('#3a7bd5'), r * 2)
+     : Highcharts.color('#3a7bd5').tweenTo(Highcharts.color('#7b1fa2'), (r - 0.5) * 2);
+   };
+   data.forEach(function (row, n) {
+    var values = row.slice(1);
+    if (chart.series[n]) {
+     if (chart.series[n].name !== row[0]) chart.series[n].update({name: row[0], color: windColor(n)}, false);
+     chart.series[n].setData(values, false);
+    } else {
+     chart.addSeries({name: row[0], data: values, color: windColor(n)}, false);
+    }
+   });
+   while (chart.series.length > data.length) chart.series[chart.series.length - 1].remove(false);
+   chart.redraw();
+   return;
+  }
+  if (kind === 'scatter') {
+   // [x, y, count]: a pair seen more often gets a bigger dot
+   series.setData(data.map(function (p) {
+    var count = p[2] || 1;
+    return {x: p[0], y: p[1], count: count, marker: {radius: Math.min(10, 3 + 1.5 * Math.log(count) / Math.LN2)}};
+   }));
+   return;
+  }
+  if (kind) {
+   series.setData(data);
+   return;
+  }
+  var gap = series.options.chartsGap;
+  if (gap && Highcharts.isArray(data[0]) && typeof data[0][0] === 'number') {
+   var withGaps = [];
+   data.forEach(function (p, n) {
+    if (n && p[0] - data[n - 1][0] > gap) withGaps.push([Math.round((data[n - 1][0] + p[0]) / 2), null]);
+    withGaps.push(p);
+   });
+   data = withGaps;
+  }
+  var shown = chartsDecimate(data, chart.plotWidth, axis.userMin, axis.userMax);
+  series.chartsFull = (shown !== data) ? data : null;
+  series.chartsWindow = axis.userMin + ':' + axis.userMax;
+  series.setData(shown);
+ }
+ function chartsRedecimate(e) {
+  var chart = this.chart;
+  if (chart.chartsRedecimating) return;
+  var changed = false;
+  chart.chartsRedecimating = true;
+  var win = e.userMin + ':' + e.userMax;
+  chart.series.forEach(function (s) {
+   if (!s.chartsFull || s.chartsWindow === win) return;
+   s.chartsWindow = win;
+   s.setData(chartsDecimate(s.chartsFull, chart.plotWidth, e.userMin, e.userMax), false, false, false);
+   changed = true;
+  });
+  if (changed) chart.redraw(false);
+  chart.chartsRedecimating = false;
+ }
+ // the data table opens over the chart: below it (Highcharts default) it is cut off
+ // by fixed-height cards, frames and the editor preview
+ function chartsToggleTable(chart) {
+  var box = chart.renderTo;
+  var old = box.querySelector('.charts-table-overlay');
+  if (old) {
+   box.removeChild(old);
+   return;
+  }
+  if (window.getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  var colorOf = function (c) {
+   if (c && typeof c === 'object' && c.stops && c.stops.length) c = c.stops[c.stops.length - 1][1];
+   if (typeof c !== 'string' || c === 'none' || c === 'transparent') return '';
+   var rgba = Highcharts.color(c).rgba;
+   return (rgba && rgba[3] === 0) ? '' : c;
+  };
+  var page = window.getComputedStyle(document.body);
+  var bg = colorOf(chart.options.chart.backgroundColor) || colorOf(page.backgroundColor) || '#ffffff';
+  // text contrasts with the background whatever colours the theme gives its titles
+  var rgb = Highcharts.color(bg).rgba;
+  var light = !rgb || isNaN(rgb[0]) || (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 140;
+  var fg = light ? '#333333' : '#e0e0e3';
+  var o = document.createElement('div');
+  o.className = 'charts-table-overlay';
+  o.style.background = bg;
+  o.style.setProperty('--charts-table-bg', bg);
+  o.style.color = fg;
+  var close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'charts-table-close';
+  close.innerHTML = '&times;';
+  close.title = '<#LANG_CHARTS_HIDE_DATA#>';
+  close.onclick = function () {
+   chartsToggleTable(chart);
+  };
+  // a bar with the title and the close button stays above the scrolled table
+  var bar = document.createElement('div');
+  bar.className = 'charts-table-bar';
+  var name = document.createElement('span');
+  name.textContent = (chart.options.title && chart.options.title.text) || '';
+  bar.appendChild(name);
+  bar.appendChild(close);
+  o.appendChild(bar);
+  var scroll = document.createElement('div');
+  scroll.className = 'charts-table-scroll';
+  if (chart.getTableAST && Highcharts.AST) {
+   new Highcharts.AST([chart.getTableAST()]).addToDOM(scroll);
+  } else {
+   scroll.innerHTML = chart.getTable();
+  }
+  o.appendChild(scroll);
+  box.appendChild(o);
+ }
+ // the export menu stays inside the chart: Highcharts lets it (and its invisible hover margin)
+ // spill out of the container, which gives the page or a frame scroll bars;
+ // a menu taller than the chart scrolls instead
+ function chartsFitMenu(chart) {
+  var menu = chart.exportContextMenu;
+  var list = menu && menu.querySelector('.highcharts-menu');
+  if (!list) return;
+  chart.container.style.overflow = 'hidden';
+  list.style.maxHeight = '';
+  list.style.overflowY = '';
+  var box = chart.container.getBoundingClientRect();
+  var rect = list.getBoundingClientRect();
+  if (rect.bottom > box.bottom - 2) {
+   list.style.maxHeight = Math.max(48, Math.floor(box.bottom - 4 - rect.top)) + 'px';
+   list.style.overflowY = 'auto';
+  }
+ }
+ // heatmap export: a heatmap point is (day, hour, value), so Highcharts writes the noon of the day
+ // for every hour and the hour as "y"; rows here carry the real time of the cell and its value
+ function chartsHeatRows(chart, multiLevelHeaders) {
+  var series = chart.series.filter(function (s) { return s.type === 'heatmap'; });
+  if (!series.length) return null;
+  var csv = (chart.options.exporting && chart.options.exporting.csv) || {};
+  var format = csv.dateFormat || '%Y-%m-%d %H:%M:%S';
+  var head = ['<#LANG_DATE_TIME#>'];
+  var byTime = {};
+  series.forEach(function (s, n) {
+   head.push(s.name);
+   (s.options.data || []).forEach(function (p) {
+    var x = Highcharts.isArray(p) ? p[0] : p.x;
+    var y = Highcharts.isArray(p) ? p[1] : p.y;
+    var v = Highcharts.isArray(p) ? p[2] : p.value;
+    if (typeof x !== 'number' || typeof y !== 'number') return;
+    // x is the noon of the day, y the hour
+    var t = x - 43200000 + y * 3600000;
+    if (!byTime[t]) byTime[t] = [];
+    byTime[t][n] = v;
+   });
+  });
+  var rows = Object.keys(byTime).map(Number).sort(function (a, b) { return a - b; }).map(function (t) {
+   var row = [chart.time.dateFormat(format, t)];
+   for (var n = 0; n < series.length; n++) row.push(byTime[t][n] === undefined ? '' : byTime[t][n]);
+   return row;
+  });
+  return (multiLevelHeaders ? [head, head.slice()] : [head]).concat(rows);
+ }
+ function chartsWrapExport() {
+  if (!window.chartsMenuFitted && Highcharts.Chart.prototype.contextMenu) {
+   window.chartsMenuFitted = true;
+   Highcharts.addEvent(Highcharts.Chart, 'exportMenuShown', function () {
+    chartsFitMenu(this);
+   });
+  }
+  if (window.chartsExportWrapped || !Highcharts.Chart.prototype.getDataRows) return;
+  window.chartsExportWrapped = true;
+  Highcharts.wrap(Highcharts.Chart.prototype, 'getDataRows', function (proceed, multiLevelHeaders) {
+   var heat = chartsHeatRows(this, multiLevelHeaders);
+   if (heat) return heat;
+   var shown = [];
+   this.series.forEach(function (s) {
+    if (s.chartsFull && s.options.data !== s.chartsFull) {
+     shown.push([s, s.options.data]);
+     s.options.data = s.chartsFull;
+    }
+   });
+   try {
+    return proceed.apply(this, Array.prototype.slice.call(arguments, 1));
+   } finally {
+    shown.forEach(function (item) {
+     item[0].options.data = item[1];
+    });
+   }
+  });
+ }
+ // touch screens: crosshair and tooltip follow the finger instead of jumping between points
+ function chartsIsTouch() {
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
+ }
+ function chartsTooltipX(chart, width) {
+  var x = (typeof chart.chartsPointerX === 'number') ? chart.chartsPointerX : chart.plotLeft + chart.plotWidth / 2;
+  return Math.max(chart.plotLeft, Math.min(chart.plotLeft + chart.plotWidth - width, x - width / 2));
+ }
+ function chartsFollowPointer(chart) {
+  var update = function (e) {
+   var t = e.touches && e.touches.length ? e.touches[0] : e;
+   if (typeof t.clientX !== 'number') return;
+   chart.chartsPointerX = t.clientX - chart.container.getBoundingClientRect().left;
+   var tip = chart.tooltip, label = tip && tip.label;
+   if (label && !tip.isHidden && label.width) {
+    label.attr({translateX: chartsTooltipX(chart, label.width), translateY: chart.plotTop + 4});
+   }
+  };
+  ['touchstart', 'touchmove', 'mousemove'].forEach(function (type) {
+   chart.container.addEventListener(type, update, {passive: true});
+  });
+ }
+ // tooltip glides on animation frames instead of Highcharts' 32 ms setTimeout steps
+ function chartsSmoothTooltip() {
+  if (window.chartsTooltipSmooth || !Highcharts.Tooltip || !window.requestAnimationFrame) return;
+  window.chartsTooltipSmooth = true;
+  Highcharts.Tooltip.prototype.move = function (x, y, anchorX, anchorY) {
+   var tip = this, now = tip.now, noAnchor = tip.followPointer || tip.len > 1;
+   tip.chartsTarget = {x: x, y: y, anchorX: noAnchor ? undefined : anchorX, anchorY: noAnchor ? undefined : anchorY};
+   var animate = tip.options.animation !== false && !tip.isHidden && (Math.abs(x - now.x) > 1 || Math.abs(y - now.y) > 1);
+   if (!animate) {
+    if (tip.chartsFrame) cancelAnimationFrame(tip.chartsFrame);
+    tip.chartsFrame = null;
+    Highcharts.extend(now, tip.chartsTarget);
+    tip.getLabel().attr(now);
+    tip.drawTracker();
+    return;
+   }
+   if (tip.chartsFrame) return;
+   var last = null;
+   var step = function (time) {
+    var target = tip.chartsTarget;
+    if (!tip.label || tip.isHidden) {
+     tip.chartsFrame = null;
+     return;
+    }
+    var k = last === null ? 0.25 : 1 - Math.exp(-Math.min(64, time - last) / 60);
+    last = time;
+    ['x', 'y', 'anchorX', 'anchorY'].forEach(function (key) {
+     if (typeof target[key] !== 'number') {
+      now[key] = target[key];
+     } else {
+      now[key] = (typeof now[key] === 'number') ? now[key] + (target[key] - now[key]) * k : target[key];
+     }
+    });
+    var done = Math.abs(target.x - now.x) < 0.5 && Math.abs(target.y - now.y) < 0.5;
+    if (done) Highcharts.extend(now, target);
+    tip.label.attr(now);
+    if (done) {
+     tip.chartsFrame = null;
+     tip.drawTracker();
+     return;
+    }
+    tip.chartsFrame = requestAnimationFrame(step);
+   };
+   tip.chartsFrame = requestAnimationFrame(step);
+  };
+ }
+ // applies options set in the chart editor on top of the template config
+ // "0=Off; 1=On; 2=Alarm #ff0000" (lines or semicolons) -> {0: {label, color}, ...}
+ function chartsParseStates(text) {
+  var map = {};
+  String(text).split(/[\n;]+/).forEach(function (line) {
+   var m = line.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*=\s*(.*?)\s*(#[0-9a-fA-F]{3,8})?\s*$/);
+   if (!m) return;
+   map[parseFloat(m[1].replace(',', '.'))] = {label: m[2], color: m[3]};
+  });
+  return map;
+ }
+ // reference lines, bands, log scale, side and title of the value axis of a series
+ function chartsAxisUi(axis, su, cu) {
+  if (su.log) {
+   axis.type = 'logarithmic';
+   if (typeof axis.min === 'number' && axis.min <= 0) delete axis.min;
+  }
+  if (su.opp) axis.opposite = (su.opp === 'right');
+  if (su.atitle && !cu.noatitle) axis.title = Highcharts.merge(axis.title || {}, {text: su.atitle});
+  (su.lines || []).forEach(function (l) {
+   var c = l.color || '#888888';
+   axis.plotLines = (axis.plotLines || []).concat([{
+    value: l.value, color: c, width: 2, dashStyle: 'ShortDash', zIndex: 4,
+    label: l.label ? {text: l.label, align: 'right', x: -4, style: {color: c}} : undefined
+   }]);
+  });
+  (su.bands || []).forEach(function (b) {
+   var c = b.color || '#888888';
+   axis.plotBands = (axis.plotBands || []).concat([{
+    from: Math.min(b.from, b.to), to: Math.max(b.from, b.to), color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
+    label: b.label ? {text: b.label, align: 'left', x: 4, style: {color: c}} : undefined
+   }]);
+  });
+ }
+ // options of the whole chart: title, spacing, animation, palette, zoom, stacking, legend,
+ // tooltip and the settings of gauges, pies, heatmaps, wind roses and state bars
+ function chartsLookUi(config, cu, sus, type, isGauge) {
+  var merge = Highcharts.merge;
+  if (cu.tsz || cu.tc || cu.tal) {
+   var ts = {};
+   if (cu.tsz) ts.fontSize = cu.tsz + 'px';
+   if (cu.tc) ts.color = cu.tc;
+   config.title = merge(config.title || {}, {style: ts}, cu.tal ? {align: cu.tal} : {});
+   if (cu.tal) config.subtitle = merge(config.subtitle || {}, {align: cu.tal});
+  }
+  if (cu.sp) config.chart.spacing = [cu.sp, cu.sp, cu.sp, cu.sp];
+  if (cu.noanim || cu.cstack || isGauge || type === 'pie') config.plotOptions = config.plotOptions || {};
+  if (cu.noanim) {
+   config.chart.animation = false;
+   config.plotOptions.series = merge(config.plotOptions.series || {}, {animation: false});
+  }
+  var palettes = {
+   calm: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'],
+   bright: ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#bfef45', '#ffe119', '#469990'],
+   pastel: ['#8dd3c7', '#fdb462', '#bebada', '#fb8072', '#80b1d3', '#b3de69', '#fccde5', '#e5d8a0', '#bc80bd', '#ccebc5'],
+   blue: ['#08519c', '#6baed6', '#3182bd', '#9ecae1', '#2171b5', '#4292c6', '#c6dbef', '#084594', '#5a9bd4', '#1c6aa8'],
+   green: ['#006d2c', '#74c476', '#31a354', '#a1d99b', '#238b45', '#41ab5d', '#c7e9c0', '#00441b', '#5ab06b', '#2e8b57'],
+   warm: ['#bd0026', '#fd8d3c', '#f03b20', '#feb24c', '#e31a1c', '#fc4e2a', '#fed976', '#800026', '#ec7014', '#cc4c02'],
+   gray: ['#252525', '#737373', '#525252', '#969696', '#404040', '#bdbdbd', '#636363', '#878787', '#aaaaaa', '#cccccc']
+  };
+  if (cu.pal && palettes[cu.pal]) config.colors = palettes[cu.pal];
+  var palette = config.colors || Highcharts.getOptions().colors || [];
+  if (!isGauge && type !== 'pie') {
+   if (cu.zoom === 'none') delete config.chart.zoomType;
+   if (cu.zoom === 'xy') config.chart.zoomType = 'xy';
+  }
+  if (cu.cstack) config.plotOptions.column = merge(config.plotOptions.column || {}, {stacking: cu.cstack});
+  if (cu.lfs || cu.lc) {
+   var ls = {};
+   if (cu.lfs) ls.fontSize = cu.lfs + 'px';
+   if (cu.lc) ls.color = cu.lc;
+   config.legend = merge(config.legend || {}, {itemStyle: ls});
+  }
+  config.tooltip = config.tooltip || {};
+  if (cu.tsplit === 'single' && config.tooltip.shared) config.tooltip.shared = false;
+  if (cu.ttbd) {
+   config.tooltip.borderColor = cu.ttbd;
+   config.tooltip.borderWidth = 1;
+  }
+  if (cu.tdf) {
+   config.tooltip.xDateFormat = {dt: '%d.%m.%Y %H:%M', dm: '%d.%m %H:%M', time: '%H:%M', date: '%d.%m.%Y'}[cu.tdf];
+  }
+  var xa = config.xAxis && !Highcharts.isArray(config.xAxis) ? config.xAxis : null;
+  if (cu.chc && xa && xa.crosshair) xa.crosshair = merge(xa.crosshair === true ? {} : xa.crosshair, {color: cu.chc});
+  if (isGauge) {
+   var pane = config.pane = config.pane || {};
+   var arcs = {half: [-90, 90], wide: [-150, 150], full: [0, 360]};
+   if (cu.garc && arcs[cu.garc]) {
+    pane.startAngle = arcs[cu.garc][0];
+    pane.endAngle = arcs[cu.garc][1];
+    // a half arc sits low and wide, the others in the middle
+    // the dial background follows the arc instead of staying a full circle
+    if (cu.garc !== 'full') {
+     (Highcharts.isArray(pane.background) ? pane.background : (pane.background ? [pane.background] : [])).forEach(function (bg) {
+      bg.shape = 'arc';
+     });
+    }
+    if (cu.garc === 'half') {
+     pane.center = ['50%', type === 'solidgauge' ? '85%' : '70%'];
+     pane.size = type === 'solidgauge' ? '100%' : '120%';
+    } else {
+     pane.center = ['50%', '50%'];
+     pane.size = '85%';
+    }
+   }
+   if (cu.gthick) {
+    var inner = (100 - cu.gthick) + '%';
+    if (type === 'solidgauge') {
+     if (pane.background && !Highcharts.isArray(pane.background)) pane.background.innerRadius = inner;
+     config.plotOptions.solidgauge = merge(config.plotOptions.solidgauge || {}, {innerRadius: inner, radius: '100%'});
+    } else {
+     // a gauge shows the thickness on its coloured value bands
+     config.chartsBandThickness = cu.gthick;
+    }
+   }
+   if (cu.gneedle) {
+    config.plotOptions.gauge = merge(config.plotOptions.gauge || {}, {
+     dial: {backgroundColor: cu.gneedle, borderColor: cu.gneedle},
+     pivot: {backgroundColor: cu.gneedle, borderColor: cu.gneedle}
+    });
+   }
+  }
+  if (type === 'pie') {
+   var pie = config.plotOptions.pie = config.plotOptions.pie || {};
+   if (cu.donut) pie.innerSize = cu.donut + '%';
+   if (cu.pdl) {
+    pie.dataLabels = merge(pie.dataLabels || {}, {
+     enabled: true,
+     format: cu.pdl === 'percent' ? '{point.title}: {point.percentage:.1f}%' : '{point.name}'
+    });
+   }
+   // slices follow the series order: own series colours, else the palette
+   if (sus.some(function (su) { return su && su.color; }) || cu.pal) {
+    pie.colors = sus.map(function (su, i) {
+     return (su && su.color) || palette[i % (palette.length || 1)];
+    });
+   }
+  }
+  if (type === 'heatmap') {
+   var heatPal = {
+    green: ['#f7fcf5', '#74c476', '#00441b'],
+    gray: ['#f7f7f7', '#969696', '#252525'],
+    heat: ['#ffffb2', '#fd8d3c', '#bd0026']
+   };
+   if (cu.hpal && heatPal[cu.hpal]) {
+    var hp = heatPal[cu.hpal];
+    config.colorAxis = merge(config.colorAxis || {}, {stops: [[0, hp[0]], [0.5, hp[1]], [1, hp[2]]]});
+   }
+   if (cu.hborder) {
+    var themeBg = Highcharts.getOptions().chart.backgroundColor;
+    var border = cu.bg || ((typeof themeBg === 'string' && themeBg !== 'transparent') ? themeBg : '#ffffff');
+    (config.series || []).forEach(function (s) {
+     s.borderWidth = 1;
+     s.borderColor = border;
+    });
+   }
+  }
+  if (config.chart.polar && cu.wsec === '8' && xa && Highcharts.isArray(xa.categories)) {
+   xa.categories = xa.categories.filter(function (c, n) { return n % 2 === 0; });
+  }
+  if (type === 'xrange' && cu.xrh) {
+   (config.series || []).forEach(function (s) { s.pointWidth = cu.xrh; });
+  }
+ }
+ function chartsApplyUi(config, cu, sus) {
+  cu = cu || {};
+  sus = sus || [];
+  var type = (config.chart && config.chart.type) || '';
+  var isGauge = (type === 'gauge' || type === 'solidgauge');
+  var yAxes = Highcharts.isArray(config.yAxis) ? config.yAxis : (config.yAxis ? [config.yAxis] : []);
+  config.credits = config.credits || {};
+  config.credits.enabled = !!cu.credits;
+  // month and weekday names and the reset zoom button in the language of the site (once per page)
+  if (!window.chartsDateLang) {
+   window.chartsDateLang = true;
+   var names = function (text) {
+    return text.split(',');
+   };
+   Highcharts.setOptions({
+    lang: {
+     months: names('<#LANG_CHARTS_MONTH_NAMES#>'),
+     shortMonths: names('<#LANG_CHARTS_SHORT_MONTHS#>'),
+     weekdays: names('<#LANG_CHARTS_WEEKDAYS#>'),
+     shortWeekdays: names('<#LANG_CHARTS_SHORT_WEEKDAYS#>'),
+     resetZoom: '<#LANG_CHARTS_RESET_ZOOM#>',
+     resetZoomTitle: '<#LANG_CHARTS_RESET_ZOOM_TITLE#>',
+     decimalPoint: '<#LANG_CHARTS_DECIMAL_POINT#>',
+     thousandsSep: '<#LANG_CHARTS_THOUSANDS_SEP#>'
+    }
+   });
+  }
+  // the order of day and month in dates on time axes and in tooltips follows the language
+  var dayFormat = '<#LANG_CHARTS_FORMAT_DAY#>';
+  (Highcharts.isArray(config.xAxis) ? config.xAxis : (config.xAxis ? [config.xAxis] : [])).forEach(function (a) {
+   if (a.type !== 'datetime') return;
+   var f = a.dateTimeLabelFormats || {};
+   a.dateTimeLabelFormats = Highcharts.merge({day: dayFormat, week: dayFormat}, f);
+   // the history template shows days for the month level too
+   if (f.month === '%e. %b') a.dateTimeLabelFormats.month = dayFormat;
+  });
+  config.tooltip = config.tooltip || {};
+  config.tooltip.dateTimeLabelFormats = Highcharts.merge({
+   minute: '<#LANG_CHARTS_FORMAT_TIME#>',
+   hour: '<#LANG_CHARTS_FORMAT_TIME#>',
+   day: '<#LANG_CHARTS_FORMAT_DATE#>'
+  }, config.tooltip.dateTimeLabelFormats || {});
+  if (cu.export && !window.chartsExportLang) {
+   window.chartsExportLang = true;
+   Highcharts.setOptions({
+    lang: {
+     contextButtonTitle: '<#LANG_CHARTS_EXPORT_MENU#>',
+     printChart: '<#LANG_CHARTS_PRINT#>',
+     downloadPNG: '<#LANG_DOWNLOAD#> PNG',
+     downloadJPEG: '<#LANG_DOWNLOAD#> JPEG',
+     downloadSVG: '<#LANG_DOWNLOAD#> SVG',
+     downloadCSV: '<#LANG_DOWNLOAD#> CSV',
+     downloadXLS: '<#LANG_DOWNLOAD#> XLS',
+     downloadXLSX: '<#LANG_DOWNLOAD#> XLSX',
+     viewData: '<#LANG_CHARTS_VIEW_DATA#>',
+     hideData: '<#LANG_CHARTS_HIDE_DATA#>',
+     exportData: {
+      categoryHeader: '<#LANG_CATEGORY#>',
+      categoryDatetimeHeader: '<#LANG_DATE_TIME#>'
+     }
+    }
+   });
+  }
+  config.exporting = cu.export ? {
+   enabled: true,
+   fallbackToExportServer: false,
+   menuItemDefinitions: {
+    downloadXLSX: {
+     textKey: 'downloadXLSX',
+     onclick: function () {
+      chartsDownloadXlsx(this);
+     }
+    },
+    viewData: {
+     textKey: 'viewData',
+     onclick: function () {
+      chartsToggleTable(this);
+     }
+    }
+   },
+   buttons: {
+    contextButton: {
+     menuItems: ['printChart', 'separator', 'downloadPNG', 'downloadJPEG', 'downloadSVG', 'separator', 'downloadCSV', 'downloadXLSX', 'downloadXLS', 'viewData']
+    }
+   }
+  } : {enabled: false};
+  if (cu.export) {
+   var menu = config.exporting.buttons.contextButton;
+   if (cu.exset === 'img') menu.menuItems = ['printChart', 'separator', 'downloadPNG', 'downloadJPEG', 'downloadSVG'];
+   if (cu.exset === 'data') menu.menuItems = ['downloadCSV', 'downloadXLSX', 'downloadXLS', 'viewData'];
+   if (cu.fname) config.exporting.filename = cu.fname;
+   if (cu.exw) {
+    config.exporting.sourceWidth = cu.exw;
+    config.exporting.scale = 1;
+   }
+   // semicolon goes with the decimal comma: the CSV opens as numbers in a spreadsheet set to such a locale
+   if (cu.csvd) {
+    config.exporting.csv = {
+     itemDelimiter: {semicolon: ';', comma: ',', tab: '\t'}[cu.csvd],
+     decimalPoint: cu.csvd === 'semicolon' ? ',' : '.'
+    };
+   }
+  }
+  // controls drawn by Highcharts (export menu, reset zoom) follow the widget background and label colours, or the theme
+  var themeBg = Highcharts.getOptions().chart.backgroundColor;
+  var menuDark = cu.bg ? chartsColorIsDark(cu.bg) : chartsColorIsDark(themeBg);
+  var menuBg = cu.bg || ((typeof themeBg === 'string' && themeBg !== 'transparent') ? themeBg : (menuDark ? '#2a2a2b' : '#ffffff'));
+  var menuText = cu.labelc || (menuDark ? '#E0E0E3' : '#333333');
+  var menuHover = Highcharts.color(menuBg).brighten(menuDark ? 0.15 : -0.1).get('rgb');
+  if (menuDark || cu.bg || cu.labelc) {
+   config.chart = config.chart || {};
+   config.chart.resetZoomButton = {
+    theme: {
+     fill: Highcharts.color(menuBg).brighten(menuDark ? 0.1 : 0).get('rgb'),
+     stroke: Highcharts.color(menuText).setOpacity(0.4).get('rgba'),
+     style: {color: menuText},
+     r: 3,
+     states: {
+      hover: {fill: menuHover, style: {color: menuText}}
+     }
+    }
+   };
+  }
+  if (cu.export) {
+   config.navigation = {
+    menuStyle: {
+     background: menuBg,
+     border: '1px solid ' + Highcharts.color(menuText).setOpacity(0.3).get('rgba'),
+     boxShadow: '0 3px 10px rgba(0, 0, 0, ' + (menuDark ? '0.6' : '0.2') + ')'
+    },
+    menuItemStyle: {
+     color: menuText,
+     background: 'none'
+    },
+    menuItemHoverStyle: {
+     color: menuText,
+     background: menuHover
+    },
+    buttonOptions: {
+     symbolStroke: menuText,
+     theme: {
+      fill: menuDark ? Highcharts.color(menuBg).brighten(0.1).get('rgb') : menuBg,
+      states: {
+       hover: {fill: menuHover},
+       select: {fill: menuHover}
+      }
+     }
+    }
+   };
+  }
+  var fonts = {
+   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+   sans: "Arial, Helvetica, sans-serif",
+   verdana: "Verdana, Geneva, sans-serif",
+   tahoma: "Tahoma, Verdana, sans-serif",
+   trebuchet: "'Trebuchet MS', Verdana, sans-serif",
+   condensed: "'Roboto Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif",
+   serif: "Georgia, 'Times New Roman', serif",
+   mono: "'Roboto Mono', Consolas, 'Courier New', monospace"
+  };
+  if (cu.font && fonts[cu.font]) {
+   // themes set fonts on single elements too, so every text gets the family explicitly;
+   // a theme "font" shorthand keeps its size and weight and gets the new family
+   var family = fonts[cu.font], themeOptions = Highcharts.getOptions();
+   var themeStyle = function (path) {
+    var o = themeOptions;
+    for (var n = 0; n < path.length && o; n++) o = o[path[n]];
+    return o || {};
+   };
+   var withFont = function (o, key, path) {
+    var st = {fontFamily: family}, shorthand = themeStyle(path).font;
+    if (typeof shorthand === 'string') {
+     var m = shorthand.match(/^(.*?\d[\w.%]*(?:\/\S+)?)\s+/);
+     if (m) st.font = m[1] + ' ' + family;
+    }
+    o[key] = Highcharts.merge(o[key] || {}, st);
+   };
+   config.chart = config.chart || {};
+   withFont(config.chart, 'style', ['chart', 'style']);
+   ['title', 'subtitle', 'tooltip'].forEach(function (k) {
+    config[k] = config[k] || {};
+    withFont(config[k], 'style', [k, 'style']);
+   });
+   config.legend = config.legend || {};
+   withFont(config.legend, 'itemStyle', ['legend', 'itemStyle']);
+   withFont(config.legend, 'itemHoverStyle', ['legend', 'itemHoverStyle']);
+   ['xAxis', 'yAxis', 'colorAxis'].forEach(function (key) {
+    if (!config[key]) return;
+    (Highcharts.isArray(config[key]) ? config[key] : [config[key]]).forEach(function (a) {
+     a.title = a.title || {};
+     withFont(a.title, 'style', [key, 'title', 'style']);
+     a.labels = a.labels || {};
+     withFont(a.labels, 'style', [key, 'labels', 'style']);
+    });
+   });
+   config.plotOptions = config.plotOptions || {};
+   config.plotOptions.series = config.plotOptions.series || {};
+   config.plotOptions.series.dataLabels = config.plotOptions.series.dataLabels || {};
+   withFont(config.plotOptions.series.dataLabels, 'style', ['plotOptions', 'series', 'dataLabels', 'style']);
+   config.navigation = config.navigation || {};
+   withFont(config.navigation, 'menuItemStyle', ['navigation', 'menuItemStyle']);
+  }
+  if (cu.notitle) {
+   // null text removes the title and frees its space
+   config.title = Highcharts.merge(config.title || {}, {text: null});
+   config.subtitle = Highcharts.merge(config.subtitle || {}, {text: null});
+  }
+  if (cu.noatitle || cu.nolabels) {
+   ['xAxis', 'yAxis'].forEach(function (key) {
+    var list = config[key];
+    if (!list) return;
+    (Highcharts.isArray(list) ? list : [list]).forEach(function (a) {
+     if (cu.noatitle) a.title = Highcharts.merge(a.title || {}, {text: null});
+     if (cu.nolabels) a.labels = Highcharts.merge(a.labels || {}, {enabled: false});
+    });
+   });
+  }
+  // the position is merged so that other legend options (font) stay
+  if (cu.legend === 'off') {
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: false});
+  } else if (cu.legend === 'top') {
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: true, align: 'center', verticalAlign: 'top', layout: 'horizontal'});
+  } else if (cu.legend === 'right') {
+   config.legend = Highcharts.merge(config.legend || {}, {enabled: true, align: 'right', verticalAlign: 'middle', layout: 'vertical'});
+  }
+  config.chart = config.chart || {};
+  chartsLookUi(config, cu, sus, type, isGauge);
+  chartsWrapExport();
+  chartsSmoothTooltip();
+  // heatmap, state bars, scatter and wind rose keep the default tooltip next to the point
+  var ownTooltip = (config.chart && config.chart.polar) || ['heatmap', 'xrange', 'scatter', 'bar'].indexOf(type) >= 0 ||
+   (config.series || []).some(function (s) { return s.type === 'scatter'; });
+  if (chartsIsTouch() && !isGauge && type !== 'pie' && !ownTooltip && config.xAxis && !Highcharts.isArray(config.xAxis)) {
+   config.xAxis.crosshair = Highcharts.merge(config.xAxis.crosshair === true ? {} : (config.xAxis.crosshair || {}), {snap: false});
+   config.tooltip = config.tooltip || {};
+   config.tooltip.animation = false;
+   if (!config.tooltip.positioner) {
+    config.tooltip.positioner = function (width) {
+     return {x: chartsTooltipX(this.chart, width), y: this.chart.plotTop + 4};
+    };
+   }
+   config.chart.events = config.chart.events || {};
+   var chartsLoad = config.chart.events.load;
+   config.chart.events.load = function (e) {
+    chartsFollowPointer(this);
+    if (chartsLoad) return chartsLoad.call(this, e);
+   };
+  }
+  if (config.xAxis && !Highcharts.isArray(config.xAxis) && config.xAxis.type === 'datetime') {
+   config.xAxis.events = config.xAxis.events || {};
+   if (!config.xAxis.events.afterSetExtremes) config.xAxis.events.afterSetExtremes = chartsRedecimate;
+  }
+  if (cu.ttb || cu.ttc) {
+   config.tooltip = config.tooltip || {};
+   if (cu.ttb) config.tooltip.backgroundColor = cu.ttb;
+   if (cu.ttc) {
+    config.tooltip.style = config.tooltip.style || {};
+    config.tooltip.style.color = cu.ttc;
+   }
+  }
+  if (cu.bg) {
+   config.chart.style = config.chart.style || {};
+   config.chart.style.backgroundColor = cu.bg;
+   config.chart.backgroundColor = cu.bg;
+  }
+  if (!isGauge && type !== 'pie') {
+   if (cu.pbg) {
+    config.chart.plotBackgroundColor = cu.pbg2 ? {
+     linearGradient: {x1: 0, y1: 0, x2: 0, y2: 1},
+     stops: [[0, cu.pbg], [1, cu.pbg2]]
+    } : cu.pbg;
+   }
+   if (type === 'heatmap') {
+    // the cells are the grid of a heatmap: grid lines would only show through empty cells
+   } else if (cu.grid === 'off') {
+    yAxes.forEach(function (a) { a.gridLineWidth = 0; });
+   } else {
+    var gridAxes = yAxes.slice();
+    if (cu.grid === 'xy') {
+     config.xAxis = config.xAxis || {};
+     config.xAxis.gridLineWidth = cu.gw || 1;
+     gridAxes.push(config.xAxis);
+    }
+    gridAxes.forEach(function (a) {
+     if (cu.gc) a.gridLineColor = cu.gc;
+     if (cu.gw) a.gridLineWidth = cu.gw;
+     if (cu.gs) a.tickPixelInterval = cu.gs;
+    });
+   }
+  }
+  (config.series || []).forEach(function (s, i) {
+   var su = sus[(typeof s.chartsNum === 'number') ? s.chartsNum : i] || {};
+   delete s.chartsNum;
+   var axis = isGauge ? yAxes[i] : yAxes[(typeof s.yAxis === 'number') ? s.yAxis : 0];
+   var palette = config.colors || Highcharts.getOptions().colors || [];
+   var color = su.color || palette[i % (palette.length || 1)];
+   if (su.color) s.color = su.color;
+   // axis texts take the series colour (an own colour or one of a chosen palette)
+   if ((su.color || config.colors) && yAxes[i]) {
+    ['labels', 'title'].forEach(function (k) {
+     if (yAxes[i][k] && yAxes[i][k].style && type !== 'solidgauge') yAxes[i][k].style.color = color;
+    });
+   }
+   // only series drawn with a line: a heatmap or scatter would join all its points with it
+   // (a width kept from an earlier type of the series)
+   var lineTypes = ['line', 'spline', 'area', 'areaspline', 'arearange', 'areasplinerange'];
+   if (su.width && lineTypes.indexOf(s.type || type) >= 0) s.lineWidth = su.width;
+   if (su.markers === 'on') s.marker = {enabled: true};
+   if (su.markers === 'off') s.marker = {enabled: false};
+   if (su.dash) s.dashStyle = su.dash;
+   if (su.fop !== '' && su.fop !== undefined) s.fillOpacity = su.fop / 100;
+   if (su.msz || su.msym) {
+    s.marker = Highcharts.merge(s.marker || {}, su.msz ? {radius: su.msz} : {}, su.msym ? {symbol: su.msym} : {});
+   }
+   if (su.dl) {
+    s.dataLabels = Highcharts.merge(s.dataLabels || {}, {enabled: true});
+    if (su.decimals !== '' && su.decimals !== undefined) s.dataLabels.format = '{y:.' + su.decimals + 'f}';
+   }
+   if (su.hide) s.visible = false;
+   // a break in the line where records are further apart than this
+   if (su.gap) s.chartsGap = su.gap * 60000;
+   if (su.states) s.chartsStates = chartsParseStates(su.states);
+   if (su.decimals !== '' && su.decimals !== undefined) {
+    s.tooltip = s.tooltip || {};
+    s.tooltip.valueDecimals = su.decimals;
+    if (isGauge) {
+     s.dataLabels = s.dataLabels || {};
+     var fmt = '{y:.' + su.decimals + 'f}';
+     s.dataLabels.format = s.dataLabels.format ? s.dataLabels.format.replace('{y}', fmt) : fmt;
+    }
+   }
+   if (type === 'heatmap') {
+    // value settings of a heatmap belong to its colour scale
+    var ca = config.colorAxis = config.colorAxis || {};
+    if (su.color) {
+     delete ca.stops;
+     ca.minColor = Highcharts.color(su.color).setOpacity(0.08).get('rgba');
+     ca.maxColor = su.color;
+    }
+    if (su.min !== '' && su.min !== undefined) ca.min = su.min;
+    if (su.max !== '' && su.max !== undefined) ca.max = su.max;
+    if (su.zones && su.zones.length) {
+     delete ca.stops;
+     ca.dataClasses = su.zones.map(function (z) {
+      var dc = {color: z.color};
+      if (z.from !== '') dc.from = z.from;
+      if (z.to !== '') dc.to = z.to;
+      return dc;
+     });
+    }
+    return;
+   }
+   if (su.gradient && (s.type === 'area' || s.type === 'areaspline' || s.type === 'arearange') && color) {
+    var c = Highcharts.color(color);
+    s.fillColor = {
+     linearGradient: {x1: 0, y1: 0, x2: 0, y2: 1},
+     stops: [[0, c.setOpacity(0.6).get('rgba')], [1, Highcharts.color(color).setOpacity(0).get('rgba')]]
+    };
+   }
+   if (!axis) return;
+   if (su.min !== '' && su.min !== undefined) axis.min = su.min;
+   if (su.max !== '' && su.max !== undefined) axis.max = su.max;
+   if (!isGauge) chartsAxisUi(axis, su, cu);
+   var zones = su.zones || [];
+   if (!zones.length) return;
+   var lo = (axis.min !== undefined) ? axis.min : 0;
+   var hi = (axis.max !== undefined) ? axis.max : 100;
+   var bands = zones.map(function (z) {
+    return {
+     from: (z.from === '' ? lo : z.from),
+     to: (z.to === '' ? hi : z.to),
+     color: z.color
+    };
+   });
+   if (type === 'solidgauge') {
+    var span = (hi - lo) || 1;
+    var stops = [];
+    bands.forEach(function (b, n) {
+     var r1 = Math.max(0, Math.min(1, (b.from - lo) / span));
+     var r2 = Math.max(0, Math.min(1, (b.to - lo) / span));
+     if (su.gradient) {
+      stops.push([(r1 + r2) / 2, b.color]);
+     } else {
+      stops.push([r1, b.color]);
+      stops.push([Math.max(r1, r2 - 0.0001), b.color]);
+     }
+    });
+    stops.sort(function (a, b) { return a[0] - b[0]; });
+    axis.stops = stops;
+   } else {
+    if (type === 'gauge') {
+     var thick = config.chartsBandThickness ? config.chartsBandThickness + '%' : 10;
+     bands.forEach(function (b) { b.thickness = thick; });
+     axis.plotBands = bands;
+    } else {
+     var sorted = bands.slice().sort(function (a, b) { return a.from - b.from; });
+     var lineZones = [];
+     sorted.forEach(function (b) {
+      lineZones.push({value: b.from});
+      lineZones.push({value: b.to, color: b.color});
+     });
+     s.zones = lineZones;
+     axis.plotBands = (axis.plotBands || []).concat(bands.map(function (b) {
+      return {from: b.from, to: b.to, color: Highcharts.color(b.color).setOpacity(0.12).get('rgba')};
+     }));
+    }
+   }
+  });
+  delete config.chartsBandThickness;
+  var xAxes = Highcharts.isArray(config.xAxis) ? config.xAxis : (config.xAxis ? [config.xAxis] : []);
+  yAxes.concat(xAxes).forEach(function (a) {
+   if (cu.axisc) a.lineColor = cu.axisc;
+   if (cu.tickc) {
+    a.tickColor = cu.tickc;
+    a.minorTickColor = cu.tickc;
+   }
+   if (cu.labelc) {
+    ['labels', 'title'].forEach(function (k) {
+     a[k] = a[k] || {};
+     a[k].style = a[k].style || {};
+     a[k].style.color = cu.labelc;
+    });
+   }
+  });
+  return config;
+ }
 </script>
 <style>
-    .highcharts-background {
+    .charts-period-btns {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        overflow-x: auto;
+        height: 22px;
+        margin: 0 0 4px;
+    }
+    /* only charts without their own theme blend into the page */
+    /* the export button may lie over the plot: faint at rest, full on hover, tap or while its menu is open */
+    .highcharts-contextbutton {
+        opacity: 0.3;
+        transition: opacity 0.2s;
+    }
+    .highcharts-contextbutton:hover,
+    .highcharts-contextbutton:focus,
+    .highcharts-contextbutton.highcharts-button-hover,
+    .highcharts-contextbutton.highcharts-button-pressed {
+        opacity: 1;
+    }
+    /* page styles give the separators of the export menu wide margins */
+    .highcharts-menu hr {
+        margin: 4px 0;
+    }
+    .charts-table-overlay {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        font-size: 13px;
+    }
+    .charts-table-bar {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 8px;
+        padding: 4px 4px 4px 40px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.5);
+    }
+    .charts-table-bar > span {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+        font-weight: bold;
+    }
+    .charts-table-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .charts-table-scroll caption {
+        display: none;
+    }
+    .charts-table-overlay table {
+        color: inherit;
+        /* collapsed borders do not move with a sticky head in Chrome */
+        border-collapse: separate;
+        border-spacing: 0;
+        margin: 0 auto 8px;
+        min-width: 60%;
+    }
+    .charts-table-overlay th,
+    .charts-table-overlay td {
+        color: inherit;
+        padding: 3px 10px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+        text-align: right;
+        white-space: nowrap;
+        font-weight: normal;
+    }
+    /* the whole head sticks (two rows for ranges) on an opaque background */
+    .charts-table-overlay thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--charts-table-bg, #ffffff);
+        box-shadow: 0 1px 0 rgba(128, 128, 128, 0.5);
+    }
+    .charts-table-overlay thead th {
+        font-weight: bold;
+        background: var(--charts-table-bg, #ffffff);
+    }
+    .charts-table-overlay tbody th {
+        text-align: left;
+    }
+    .charts-table-close {
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 4px;
+        background: rgba(128, 128, 128, 0.25);
+        color: inherit;
+        font-size: 22px;
+        line-height: 32px;
+        cursor: pointer;
+    }
+    .charts-transparent .highcharts-background {
         fill: rgba(0, 0, 0, 0);
     }
 </style>
@@ -52,7 +1196,7 @@
     }
 </script>
 
-[#if VIEW_MODE="edit_charts"#]
+[#if VIEW_MODE="edit_charts" || SAVE_CONFIG="1"#]
 <script type="text/javascript">
     function saveConfig(json_config, chart_id) {
         var url='<#ROOTHTML#>ajax/charts.html?op=saveJSON';
@@ -104,13 +1248,18 @@
     <a href="#" id="btnFullScreen[#UNIQ_ID#]" class="btn btn-default btn-success"><i class="glyphicon glyphicon-fullscreen"></i></a>
 </div>
 [#endif#]
-<div id="container_[#UNIQ_ID#]" style="width:[#WIDTH#]; height:[#HEIGHT#];"></div>
+[#if PBTN="1"#]
+<div class="charts-period-btns btn-group btn-group-xs" id="chartsPeriod_[#UNIQ_ID#]">[#begin PBTN_LIST#]<button type="button" class="btn btn-default[#if ACTIVE="1"#] active[#endif#]" data-hd="[#HD#]" data-ht="[#HT#]">[#TITLE#]</button>[#end PBTN_LIST#]</div>
+[#endif PBTN#]
+<div id="container_[#UNIQ_ID#]"[#if THEME=""#] class="charts-transparent"[#endif#] style="width:[#WIDTH#]; height:[#if PBTN="1"#]calc([#HEIGHT#] - 26px)[#else#][#HEIGHT#][#endif#];"></div>
 <script language="javascript">
 var chartUpdateTimer[#UNIQ_ID#];
+// period chosen with the buttons over the chart (empty: the saved one)
+var chartsRangeQs[#UNIQ_ID#] = '';
 function requestData[#UNIQ_ID#]() {
  //alert('load data!');
- [#begin PROPERTIES#]
-    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#>';
+ [#begin PROPERTIES#][#if SIDX!=""#]
+    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID_URL#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR_URL#][#endif#]' + chartsRangeQs<#CHARTS.UNIQ_ID#>;
     $.ajax({
         url: url,
         success: function(data) {
@@ -118,13 +1267,13 @@ function requestData[#UNIQ_ID#]() {
          if (obj.RESULT=='OK') {
           var history_count=obj.HISTORY.length;
           if (history_count>0) {
-           chart<#CHARTS.UNIQ_ID#>.series[[#NUM#]].setData(obj.HISTORY);
+           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#SIDX#]], obj.HISTORY, '[#KIND#]', [#SIDX#]);
           }
          }
         },
         cache: false
     });
- [#end PROPERTIES#]
+ [#endif SIDX#][#end PROPERTIES#]
  chartUpdateTimer[#UNIQ_ID#]=setTimeout('requestData[#UNIQ_ID#]();', <#INTERVAL#>*1000);
  return false;
 }
@@ -139,6 +1288,12 @@ function requestMultiData[#UNIQ_ID#]() {
             if (obj.RESULT=='OK') {
                 var history_count=obj.HISTORY.length;
                 if (history_count>0) {
+                    if (chart[#UNIQ_ID#].options.chart.type === 'bar') {
+                        // bars are named by series title, the value goes to the label
+                        obj.HISTORY = obj.HISTORY.map(function (p) {
+                            return {name: p.title, y: p.y, unit: p.unit};
+                        });
+                    }
                     chart[#UNIQ_ID#].series[0].setData(obj.HISTORY);
                 }
             }
@@ -151,13 +1306,23 @@ return false;
  
 $(function () {
     var config[#UNIQ_ID#] = {};
+    var chartUi[#UNIQ_ID#] = [#CHART_UI#];
+    var seriesUi[#UNIQ_ID#] = [[#begin PROPERTIES#][#UI#][#if LAST!="1"#],[#endif#][#end PROPERTIES#]];
+    window.chartsDialMode = chartUi[#UNIQ_ID#].dial || '';
 
     [#if HISTORY_DEPTH!="0"#]
+     [#if SPECIAL=""#]
      [#inc charts_history_js.html#]
+     [#else SPECIAL#]
+     [#inc charts_special_js.html#]
+     [#endif SPECIAL#]
     [#else HISTORY_DEPTH#]
      [#inc charts_realtime_js.html#]
     [#endif HISTORY_DEPTH#]
 
+
+    chartsApplyUi(config[#UNIQ_ID#], chartUi[#UNIQ_ID#], seriesUi[#UNIQ_ID#]);
+    window.chartsDialMode = '';
 
     var options[#UNIQ_ID#] = {};
     [#if HIGHCHARTS_SETUP!=""#]
@@ -168,6 +1333,17 @@ $(function () {
     Highcharts.setOptions(options[#UNIQ_ID#]);
     chart[#UNIQ_ID#] = new Highcharts.Chart(config[#UNIQ_ID#]);
 
+
+    [#if PBTN="1"#]
+    $('#chartsPeriod_[#UNIQ_ID#]').on('click', 'button', function () {
+     var b = $(this);
+     b.addClass('active').siblings().removeClass('active');
+     chartsRangeQs[#UNIQ_ID#] = '&p_hd=' + b.attr('data-hd') + '&p_ht=' + b.attr('data-ht');
+     clearTimeout(chartUpdateTimer[#UNIQ_ID#]);
+     if (chart[#UNIQ_ID#].resetZoomButton) chart[#UNIQ_ID#].zoomOut();
+     requestData[#UNIQ_ID#]();
+    });
+    [#endif PBTN#]
 
     [#if "<#ENABLE_FULLSCREEN#>"=="1"#]
     chart[#UNIQ_ID#]_fullScreenContainer=chart[#UNIQ_ID#].container.parentNode;
@@ -194,7 +1370,7 @@ $(function () {
 [#endif ENABLE_FULLSCREEN#]
 
 
-   [#if "<#VIEW_MODE#>"=="edit_charts"#]
+   [#if "<#VIEW_MODE#>"=="edit_charts" || "<#SAVE_CONFIG#>"=="1"#]
       saveConfig(config[#UNIQ_ID#], [#ID#]);
    [#endif#]
 });

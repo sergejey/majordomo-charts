@@ -1,0 +1,724 @@
+<style>
+ .charts-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  background: #fff;
+  border-top: 1px solid #ccc;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, .2);
+ }
+ @media (min-width: 992px) {
+  .charts-dock {
+   left: auto;
+   right: 15px;
+   width: 560px;
+   border: 1px solid #ccc;
+   border-bottom: 0;
+   border-radius: 4px 4px 0 0;
+  }
+ }
+ .charts-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: bold;
+ }
+ .charts-dock-head .label {
+  font-weight: normal;
+ }
+ .charts-dock-toggle {
+  margin-left: auto;
+ }
+ .charts-dock-body {
+  position: relative;
+  max-height: 45vh;
+  overflow: auto;
+ }
+ .charts-dock-body iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+ }
+ .charts-dock-body iframe.charts-dock-next {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+ }
+ .charts-dock.collapsed .charts-dock-body {
+  display: none;
+ }
+ html.charts-dock-dark .charts-dock {
+  background: #222;
+  border-color: #444;
+ }
+ .charts-dock-pip {
+  padding: 0 4px;
+  opacity: .7;
+ }
+ /* the window button points up at the bottom of the page and down when the preview is out */
+ #chartsDockPip {
+  transition: transform .2s;
+ }
+ .charts-dock.floating #chartsDockPip,
+ .charts-dock.away #chartsDockPip {
+  transform: rotate(180deg);
+ }
+ .charts-dock-pip:hover {
+  opacity: 1;
+ }
+ .charts-dock-away {
+  display: none;
+  padding: 4px 10px 8px;
+  font-weight: normal;
+ }
+ .charts-dock.away .charts-dock-away {
+  display: block;
+ }
+ .charts-dock.away .charts-dock-body {
+  display: none;
+ }
+ /* floating window over the page: dragged by its head, resized by its corner */
+ .charts-dock.floating {
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 340px;
+  height: 260px;
+  min-width: 220px;
+  min-height: 140px;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  resize: both;
+  overflow: hidden;
+ }
+ .charts-dock.floating .charts-dock-head {
+  cursor: move;
+  touch-action: none;
+ }
+ .charts-dock.floating .charts-dock-body {
+  flex: 1;
+  max-height: none !important;
+  overflow: hidden;
+ }
+ .charts-dock-grip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(128, 128, 128, .6) 50%, rgba(128, 128, 128, .6) 60%, transparent 60%, transparent 70%, rgba(128, 128, 128, .6) 70%, rgba(128, 128, 128, .6) 80%, transparent 80%);
+  z-index: 2;
+ }
+ .charts-dock.floating .charts-dock-grip {
+  display: block;
+ }
+ .charts-dock.floating.collapsed .charts-dock-grip {
+  display: none;
+ }
+ .charts-dock.floating.collapsed {
+  height: auto !important;
+  min-height: 0;
+  resize: none;
+ }
+</style>
+<div class="charts-dock" id="chartsDock">
+ <div class="charts-dock-head" id="chartsDockHead" title="<#LANG_CHARTS_PREVIEW_NOTE#>">
+  <i class="glyphicon glyphicon-eye-open"></i> <#LANG_PREVIEW#>
+  <span class="label label-warning" id="chartsDockDirty" style="display:none"><#LANG_CHARTS_UNSAVED#></span>
+  <span class="label label-info" id="chartsDockBusy" style="display:none"><#LANG_CHARTS_UPDATING#></span>
+  <i class="glyphicon glyphicon-new-window charts-dock-toggle charts-dock-pip" id="chartsDockPip" title="<#LANG_CHARTS_PIP#>"></i>
+  <i class="glyphicon glyphicon-chevron-down charts-dock-pip" id="chartsDockIcon"></i>
+ </div>
+ <div class="charts-dock-away"><#LANG_CHARTS_PIP_AWAY#> <a href="#" id="chartsDockBack"><#LANG_CHARTS_PIP_BACK#></a></div>
+ <div class="charts-dock-body" id="chartsDockBody">
+  <iframe id="chartsPreviewFrame" scrolling="no"></iframe>
+ </div>
+ <div class="charts-dock-grip" id="chartsDockGrip"></div>
+</div>
+<script type="text/javascript">
+(function () {
+ var form = document.forms['frmEdit'];
+ var dock = document.getElementById('chartsDock');
+ var body = document.getElementById('chartsDockBody');
+ var frame = document.getElementById('chartsPreviewFrame');
+ if (!form || !frame) return;
+ var base = '<#ROOTHTML#>module/charts.html?id=<#ID#>';
+ var savedHeight = parseInt('[#UI_HEIGHT#]', 10) || 0;
+ // the preview is drawn no taller than the dock body (max-height: 45vh), so it never scrolls.
+ // The window height is taken again only when the width changes (rotation): on phones the
+ // address bar changes the height while scrolling, and that must not resize the preview.
+ var viewWidth = window.innerWidth, viewHeight = window.innerHeight;
+ // the same fixed height limits the dock body: "vh" follows the address bar in some browsers
+ function limitBody() {
+  body.style.maxHeight = Math.max(200, Math.floor(viewHeight * 0.45)) + 'px';
+ }
+ limitBody();
+ function fitHeight(h) {
+  return Math.min(h, Math.max(200, Math.floor(viewHeight * 0.45)));
+ }
+ function noScroll(f) {
+  try {
+   f.contentDocument.documentElement.style.overflow = 'hidden';
+  } catch (e) {
+  }
+ }
+ frame.addEventListener('load', function () {
+  noScroll(frame);
+ });
+ (function () {
+  var h = fitHeight(savedHeight || 400);
+  frame.style.height = h + 'px';
+  frame.src = base + '&edit_save=1&height=' + h;
+ })();
+ var storeKey = 'chartsPreviewCollapsed';
+ var floatKey = 'chartsPreviewFloat';
+ var timer = null;
+ var dirty = false;
+ var pending = null;
+ // where the preview is shown: 'dock' (bottom of the page), 'float' (window over the page)
+ // or 'pip' (separate always-on-top window, Document Picture-in-Picture)
+ var mode = 'dock';
+ var holder = body;
+ var pipWin = null;
+ var lastQuery = '';
+
+ function store(value) {
+  try {
+   if (value === undefined) return window.localStorage.getItem(storeKey);
+   window.localStorage.setItem(storeKey, value);
+  } catch (e) {
+  }
+  return null;
+ }
+ function setCollapsed(collapsed) {
+  dock.classList.toggle('collapsed', collapsed);
+  document.getElementById('chartsDockIcon').className = 'glyphicon charts-dock-pip ' + (collapsed ? 'glyphicon-chevron-up' : 'glyphicon-chevron-down');
+  updatePadding();
+  store(collapsed ? '1' : '0');
+ }
+ // reserve space under the page only when the dock would cover the end of the editor.
+ // The padding is never removed while measuring: a shorter page for a moment pulls the
+ // scroll position up when the page is scrolled to its end.
+ function updatePadding() {
+  if (mode !== 'dock') {
+   // a floating window or a separate one covers nothing at the end of the page
+   if (document.body.style.paddingBottom) document.body.style.paddingBottom = '';
+   return;
+  }
+  var content = dock.parentNode;
+  var current = parseInt(document.body.style.paddingBottom, 10) || 0;
+  var docHeight = document.documentElement.scrollHeight - current;
+  var contentBottom = content.getBoundingClientRect().bottom + window.pageYOffset;
+  var need = Math.max(0, Math.ceil(contentBottom + dock.offsetHeight + 10 - docHeight));
+  if (need !== current) document.body.style.paddingBottom = need ? need + 'px' : '';
+ }
+ var dragMoved = false;
+ document.getElementById('chartsDockHead').addEventListener('click', function () {
+  if (dragMoved) {
+   dragMoved = false;
+   return;
+  }
+  setCollapsed(!dock.classList.contains('collapsed'));
+ });
+ window.addEventListener('resize', function () {
+  if (window.innerWidth !== viewWidth) {
+   viewWidth = window.innerWidth;
+   viewHeight = window.innerHeight;
+   limitBody();
+  }
+  updatePadding();
+ });
+ if (window.ResizeObserver) {
+  new ResizeObserver(updatePadding).observe(dock.parentNode);
+ }
+ if (document.body && window.getComputedStyle) {
+  var bg = window.getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+  if (bg && (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 128) {
+   document.documentElement.classList.add('charts-dock-dark');
+  }
+ }
+ setCollapsed(store() === '1');
+ frame.addEventListener('load', updatePadding);
+
+ function el(name) {
+  return form.elements[name];
+ }
+ function val(name) {
+  var e = el(name);
+  if (!e) return '';
+  if (e.type === 'checkbox') return e.checked ? 1 : 0;
+  return e.value;
+ }
+ // value of a described option: a colour counts only with its "own colour" box ticked
+ function uiValue(e) {
+  if (e.type === 'checkbox') return e.checked ? 1 : 0;
+  if (e.type === 'color') return val(e.name + '_on') ? e.value : '';
+  return e.value;
+ }
+ // ticked rows of reference lines or bands of series id
+ function uiRows(list, id, keys) {
+  var out = [];
+  for (var n = 0; n < 3; n++) {
+   var on = form.querySelector('input[name="ui_' + list + '_on' + id + '[]"][value="' + n + '"]');
+   if (!on || !on.checked) continue;
+   var item = {};
+   keys.forEach(function (k) {
+    item[k] = val('ui_' + list + '_' + k + id + '[' + n + ']');
+   });
+   out.push(item);
+  }
+  return out;
+ }
+ function collect() {
+  var p = {};
+  if (el('title') && el('history_depth')) {
+   p.c = {
+    title: val('title'),
+    subtitle: val('subtitle'),
+    theme: val('theme'),
+    hd: val('history_depth'),
+    ht: val('history_type'),
+    ui: {
+     credits: val('ui_credits'),
+     export: val('ui_export'),
+     notitle: val('ui_notitle'),
+     noatitle: val('ui_noatitle'),
+     nolabels: val('ui_nolabels'),
+     legend: val('ui_legend'),
+     grid: val('ui_grid'),
+     dial: val('ui_dial'),
+     font: val('ui_font'),
+     group: val('ui_group'),
+     gtype: val('ui_gtype'),
+     height: val('ui_height'),
+     axisc: val('ui_axisc_on') ? val('ui_axisc') : '',
+     tickc: val('ui_tickc_on') ? val('ui_tickc') : '',
+     labelc: val('ui_labelc_on') ? val('ui_labelc') : '',
+     bg: val('ui_bg_on') ? val('ui_bg') : '',
+     pbg: val('ui_pbg_on') ? val('ui_pbg') : '',
+     pbg2: val('ui_pbg2_on') ? val('ui_pbg2') : '',
+     gc: val('ui_gc_on') ? val('ui_gc') : '',
+     gw: val('ui_gw'),
+     gs: val('ui_gs'),
+     ttb: val('ui_ttb_on') ? val('ui_ttb') : '',
+     ttc: val('ui_ttc_on') ? val('ui_ttc') : ''
+    }
+   };
+   // options rendered from their description carry data-cui with their key
+   Array.prototype.forEach.call(form.querySelectorAll('[data-cui]'), function (e) {
+    p.c.ui[e.getAttribute('data-cui')] = uiValue(e);
+   });
+  }
+  var rows = form.querySelectorAll('[data-chart-series]');
+  if (rows.length) {
+   p.s = {};
+   Array.prototype.forEach.call(rows, function (row) {
+    var id = row.getAttribute('data-chart-series');
+    var zones = [];
+    for (var z = 0; z < 3; z++) {
+     var on = form.querySelector('input[name="ui_zon' + id + '[]"][value="' + z + '"]');
+     if (!on || !on.checked) continue;
+     zones.push({
+      from: val('ui_zfrom' + id + '[' + z + ']'),
+      to: val('ui_zto' + id + '[' + z + ']'),
+      color: val('ui_zcolor' + id + '[' + z + ']')
+     });
+    }
+    p.s[id] = {
+     title: val('title' + id),
+     unit: val('unit' + id),
+     type: val('type' + id),
+     ui: {
+      lines: uiRows('lines', id, ['value', 'color', 'label']),
+      bands: uiRows('bands', id, ['from', 'to', 'color', 'label']),
+      color: val('ui_color_on' + id) ? val('ui_color' + id) : '',
+      width: val('ui_width' + id),
+      markers: val('ui_markers' + id),
+      gradient: val('ui_gradient' + id),
+      decimals: val('ui_decimals' + id),
+      min: val('ui_min' + id),
+      max: val('ui_max' + id),
+      zones: zones
+     }
+    };
+    var panel = document.getElementById('settings_row' + id);
+    if (panel) {
+     Array.prototype.forEach.call(panel.querySelectorAll('[data-sui]'), function (e) {
+      p.s[id].ui[e.getAttribute('data-sui')] = uiValue(e);
+     });
+    }
+   });
+  }
+  return p;
+ }
+
+ // load into a hidden frame and swap when ready, so the preview does not blink
+ function load(url, h) {
+  if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+  var next = holder.ownerDocument.createElement('iframe');
+  next.className = 'charts-dock-next';
+  // inline styles: a separate window has none of the page styles
+  next.style.cssText = 'display:block;width:100%;border:0;position:absolute;left:0;top:0;visibility:hidden;height:' + h + 'px';
+  next.setAttribute('scrolling', 'no');
+  pending = next;
+  document.getElementById('chartsDockBusy').style.display = '';
+  next.addEventListener('load', function () {
+   noScroll(next);
+   if (pending !== next) return;
+   setTimeout(function () {
+    if (pending !== next) return;
+    next.className = '';
+    next.style.position = next.style.left = next.style.top = next.style.visibility = '';
+    next.id = 'chartsPreviewFrame';
+    if (frame && frame.parentNode) frame.parentNode.removeChild(frame);
+    frame = next;
+    pending = null;
+    document.getElementById('chartsDockBusy').style.display = 'none';
+    // the new frame may be taller or shorter (after a floating or separate window)
+    updatePadding();
+   }, 600);
+  });
+  next.src = url;
+  holder.appendChild(next);
+ }
+ // the chart height for the current place of the preview
+ function previewHeight() {
+  if (mode === 'pip' && pipWin) return Math.max(120, pipWin.innerHeight);
+  if (mode === 'float') return Math.max(100, body.clientHeight);
+  return fitHeight(parseInt(val('ui_height'), 10) || savedHeight || 400);
+ }
+ function reload() {
+  var h = previewHeight();
+  load(base + '&height=' + h + lastQuery, h);
+ }
+
+ // floating window: position and size are kept in the browser
+ function floatState(value) {
+  try {
+   if (value === undefined) return JSON.parse(window.localStorage.getItem(floatKey) || 'null');
+   window.localStorage.setItem(floatKey, value === null ? '' : JSON.stringify(value));
+  } catch (e) {
+  }
+  return null;
+ }
+ function keepInView() {
+  var r = dock.getBoundingClientRect();
+  var x = Math.min(Math.max(0, r.left), Math.max(0, window.innerWidth - r.width));
+  var y = Math.min(Math.max(0, r.top), Math.max(0, window.innerHeight - 40));
+  dock.style.left = x + 'px';
+  dock.style.top = y + 'px';
+ }
+ function saveFloat() {
+  if (mode !== 'float') return;
+  var r = dock.getBoundingClientRect();
+  floatState({x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height)});
+ }
+ // the window button says what it does now: take the preview out or bring it back down
+ function pipButtonState() {
+  document.getElementById('chartsDockPip').title = (mode === 'dock') ? '<#LANG_CHARTS_PIP#>' : '<#LANG_CHARTS_PIP_DOCK#>';
+ }
+ function setFloat(on) {
+  mode = on ? 'float' : 'dock';
+  pipButtonState();
+  dock.classList.toggle('floating', on);
+  if (on) {
+   var st = floatState() || {};
+   var w = Math.min(st.w || 340, window.innerWidth);
+   dock.style.width = w + 'px';
+   dock.style.height = (st.h || 260) + 'px';
+   dock.style.left = (st.x !== undefined ? st.x : window.innerWidth - w - 10) + 'px';
+   dock.style.top = (st.y !== undefined ? st.y : Math.max(0, window.innerHeight - (st.h || 260) - 10)) + 'px';
+   keepInView();
+   saveFloat();
+  } else {
+   dock.style.left = dock.style.top = dock.style.width = dock.style.height = '';
+   floatState(null);
+  }
+  updatePadding();
+  reload();
+ }
+ // drag the floating window by its head
+ (function () {
+  var head = document.getElementById('chartsDockHead');
+  var start = null;
+  head.addEventListener('pointerdown', function (e) {
+   if (mode !== 'float' || e.target.id === 'chartsDockPip') return;
+   var r = dock.getBoundingClientRect();
+   start = {x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false};
+   try {
+    head.setPointerCapture(e.pointerId);
+   } catch (err) {
+   }
+  });
+  head.addEventListener('pointermove', function (e) {
+   if (!start) return;
+   var dx = e.clientX - start.x, dy = e.clientY - start.y;
+   if (!start.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+   start.moved = true;
+   dock.style.left = (start.left + dx) + 'px';
+   dock.style.top = (start.top + dy) + 'px';
+  });
+  var end = function () {
+   if (!start) return;
+   if (start.moved) {
+    dragMoved = true;
+    keepInView();
+    saveFloat();
+   }
+   start = null;
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+ })();
+ // resize by the corner grip, with a finger too (the CSS resize handle is mouse only)
+ (function () {
+  var grip = document.getElementById('chartsDockGrip');
+  var start = null;
+  grip.addEventListener('pointerdown', function (e) {
+   var r = dock.getBoundingClientRect();
+   start = {x: e.clientX, y: e.clientY, w: r.width, h: r.height};
+   e.preventDefault();
+   try {
+    grip.setPointerCapture(e.pointerId);
+   } catch (err) {
+   }
+  });
+  grip.addEventListener('pointermove', function (e) {
+   if (!start) return;
+   var r = dock.getBoundingClientRect();
+   dock.style.width = Math.min(window.innerWidth - r.left, Math.max(220, start.w + e.clientX - start.x)) + 'px';
+   dock.style.height = Math.min(window.innerHeight - r.top, Math.max(140, start.h + e.clientY - start.y)) + 'px';
+  });
+  var end = function () {
+   start = null;
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+ })();
+ // a resized floating window redraws the chart at its new height
+ if (window.ResizeObserver) {
+  var lastSize = '';
+  var resizeTimer = null;
+  new ResizeObserver(function () {
+   if (mode !== 'float' || dock.classList.contains('collapsed')) return;
+   var size = body.clientWidth + 'x' + body.clientHeight;
+   if (size === lastSize) return;
+   lastSize = size;
+   if (frame) frame.style.height = body.clientHeight + 'px';
+   clearTimeout(resizeTimer);
+   resizeTimer = setTimeout(function () {
+    saveFloat();
+    reload();
+   }, 500);
+  }).observe(dock);
+ }
+
+ // separate window (Chrome and Edge on desktop); elsewhere the floating window is used
+ function openPip() {
+  window.documentPictureInPicture.requestWindow({width: 520, height: 360}).then(function (w) {
+   pipWin = w;
+   mode = 'pip';
+   var doc = w.document;
+   doc.title = document.title;
+   doc.body.style.margin = '0';
+   doc.body.style.position = 'relative';
+   doc.body.style.overflow = 'hidden';
+   doc.body.style.background = window.getComputedStyle(dock).backgroundColor;
+   holder = doc.body;
+   frame = null;
+   body.innerHTML = '';
+   dock.classList.add('away');
+   pipButtonState();
+   updatePadding();
+   reload();
+   var pipTimer = null;
+   w.addEventListener('resize', function () {
+    clearTimeout(pipTimer);
+    pipTimer = setTimeout(reload, 400);
+   });
+   w.addEventListener('pagehide', closedPip);
+  }).catch(function () {
+   setFloat(true);
+  });
+ }
+ function closedPip() {
+  if (mode !== 'pip') return;
+  pipWin = null;
+  holder = body;
+  frame = null;
+  pending = null;
+  dock.classList.remove('away');
+  mode = 'dock';
+  pipButtonState();
+  if (floatState()) {
+   setFloat(true);
+  } else {
+   updatePadding();
+   reload();
+  }
+ }
+ document.getElementById('chartsDockPip').addEventListener('click', function (e) {
+  e.stopPropagation();
+  if (mode === 'pip') {
+   if (pipWin) pipWin.close();
+   return;
+  }
+  if (mode === 'float') {
+   setFloat(false);
+   return;
+  }
+  if (window.documentPictureInPicture && window.documentPictureInPicture.requestWindow) {
+   openPip();
+  } else {
+   setFloat(true);
+  }
+ });
+ document.getElementById('chartsDockBack').addEventListener('click', function (e) {
+  e.preventDefault();
+  if (pipWin) pipWin.close();
+ });
+ window.addEventListener('pagehide', function () {
+  if (pipWin) pipWin.close();
+ });
+ if (floatState()) setFloat(true);
+ function refresh() {
+  if (!dirty) {
+   dirty = true;
+   document.getElementById('chartsDockDirty').style.display = '';
+  }
+  clearTimeout(timer);
+  timer = setTimeout(function () {
+   lastQuery = '&preview=' + encodeURIComponent(JSON.stringify(collect()));
+   reload();
+  }, 400);
+ }
+ function bindForm(f) {
+  f.addEventListener('input', refresh);
+  f.addEventListener('change', refresh);
+ }
+ bindForm(form);
+
+ // While the separate window is open, tabs, saving and series links work without reloading
+ // the page: the browser closes a Picture-in-Picture window together with its page and lets
+ // a page open it again only on a user's tap. The next page is fetched and only the editor
+ // area is replaced; without the separate window pages change as before.
+ function runScripts(area) {
+  var list = Array.prototype.slice.call(area.querySelectorAll('script'));
+  return list.reduce(function (chain, old) {
+   return chain.then(function () {
+    return new Promise(function (resolve) {
+     var s = document.createElement('script');
+     Array.prototype.forEach.call(old.attributes, function (a) {
+      s.setAttribute(a.name, a.value);
+     });
+     if (old.src) {
+      s.onload = s.onerror = function () {
+       resolve();
+      };
+     } else {
+      s.text = old.text;
+     }
+     old.parentNode.replaceChild(s, old);
+     if (!old.src) resolve();
+    });
+   });
+  }, Promise.resolve());
+ }
+ function softLoad(url, data, push) {
+  var area = document.getElementById('chartsEditArea');
+  document.getElementById('chartsDockBusy').style.display = '';
+  return fetch(new URL(url, window.location.href).href, {
+   method: data ? 'POST' : 'GET',
+   body: data || undefined,
+   credentials: 'same-origin'
+  }).then(function (r) {
+   return r.text().then(function (text) {
+    return {url: r.url, text: text};
+   });
+  }).then(function (res) {
+   var fresh = new DOMParser().parseFromString(res.text, 'text/html').getElementById('chartsEditArea');
+   if (!area || !fresh) {
+    // not the editor any more (for example the list of charts): an ordinary page change
+    window.location.href = res.url;
+    return;
+   }
+   area.innerHTML = fresh.innerHTML;
+   return runScripts(area).then(function () {
+    form = document.forms['frmEdit'];
+    if (!form) return;
+    bindForm(form);
+    if (el('ui_height')) savedHeight = parseInt(val('ui_height'), 10) || savedHeight;
+    dirty = false;
+    document.getElementById('chartsDockDirty').style.display = 'none';
+    if (push && res.url !== window.location.href) window.history.pushState({chartsSoft: true}, '', res.url);
+    // the saved chart, and its config stored again for the server-side image
+    lastQuery = '&edit_save=1';
+    reload();
+   });
+  });
+ }
+ document.addEventListener('click', function (e) {
+  if (e.defaultPrevented || !e.target.closest) return;
+  var a = e.target.closest('a');
+  var area = document.getElementById('chartsEditArea');
+  if (!a || !area || !area.contains(a)) return;
+  var isTab = !!a.closest('.nav-tabs');
+  if (isTab && dirty && !window.confirm('<#LANG_CHARTS_UNSAVED_LEAVE#>')) {
+   e.preventDefault();
+   return;
+  }
+  if (mode !== 'pip' || a.target || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // only links to this same admin page (the core turns "?..." into "/admin.php?pd=...")
+  var to;
+  try {
+   to = new URL(a.href, window.location.href);
+  } catch (err) {
+   return;
+  }
+  if (to.origin !== window.location.origin || to.pathname !== window.location.pathname || !to.search) return;
+  e.preventDefault();
+  softLoad(to.href, null, true).catch(function () {
+   window.location.href = a.href;
+  });
+ });
+ document.addEventListener('submit', function (e) {
+  var f = e.target;
+  if (!f || f.name !== 'frmEdit' || e.defaultPrevented) return;
+  dirty = false;
+  if (mode !== 'pip' || !window.FormData) return;
+  e.preventDefault();
+  var data;
+  try {
+   data = new FormData(f, e.submitter);
+  } catch (err) {
+   data = new FormData(f);
+   if (e.submitter && e.submitter.name) data.append(e.submitter.name, e.submitter.value);
+  }
+  softLoad(f.getAttribute('action') || '?', data, false).catch(function () {
+   // the ordinary way: the browser posts the form itself
+   f.submit();
+  });
+ });
+ window.addEventListener('popstate', function (e) {
+  if (e.state && e.state.chartsSoft || mode === 'pip') {
+   if (mode === 'pip') {
+    softLoad(window.location.href, null, false);
+   } else {
+    window.location.reload();
+   }
+  }
+ });
+})();
+</script>

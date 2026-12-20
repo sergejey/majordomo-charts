@@ -1,0 +1,360 @@
+<!--# whole-chart types chosen by the first series: heatmap, xrange, windrose, scatter #-->
+[#if SPECIAL="heatmap"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'heatmap',
+  renderTo: 'container_[#UNIQ_ID#]',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE_JS#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE_JS#]'
+ },
+ [#endif#]
+ xAxis: {
+  type: 'datetime',
+  labels: {
+   format: '{value:%e.%m}'
+  },
+  min: [#HEAT_MIN#],
+  max: [#HEAT_MAX#],
+  // date labels under the middle of each day column
+  tickPositioner: function () {
+   var day = 24 * 3600 * 1000, days = Math.round((this.max - this.min) / day);
+   var step = Math.max(1, Math.ceil(days / Math.max(2, Math.floor(this.len / 45)))), ticks = [];
+   for (var t = this.min + day / 2; t < this.max; t += step * day) ticks.push(t);
+   return ticks;
+  },
+  startOnTick: false,
+  endOnTick: false,
+  minPadding: 0,
+  maxPadding: 0,
+  gridLineWidth: 0,
+  minorTickInterval: null,
+  minorGridLineWidth: 0
+ },
+ yAxis: {
+  title: {
+   text: ''
+  },
+  gridLineWidth: 0,
+  minorTickInterval: null,
+  minorGridLineWidth: 0,
+  min: 0,
+  max: 23,
+  reversed: true,
+  startOnTick: false,
+  endOnTick: false,
+  tickPositions: [0, 6, 12, 18, 23],
+  labels: {
+   format: '{value}:00'
+  }
+ },
+ colorAxis: {
+  reversed: false,
+  gridLineWidth: 0,
+  stops: [
+   [0, '#3060cf'],
+   [0.5, '#fffbbc'],
+   [1, '#c4463a']
+  ]
+ },
+ legend: {
+  align: 'right',
+  layout: 'vertical',
+  verticalAlign: 'middle'
+ },
+ tooltip: {
+  headerFormat: '',
+  // the unit goes after the value only (a format string would add it to the hour too)
+  pointFormatter: function () {
+   var o = this.series.tooltipOptions, d = o.valueDecimals;
+   return Highcharts.dateFormat('%e.%m', this.x) + ', ' + this.y + ':00 <b>' +
+    Highcharts.numberFormat(this.value, (typeof d === 'number') ? d : -1) + (o.valueSuffix || '') + '</b>';
+  }
+ },
+ plotOptions: {
+  heatmap: {
+   dataLabels: {
+    enabled: [#if HEAT_LABELS="1"#]true[#else#]false[#endif#],
+    style: {
+     fontSize: '10px',
+     fontWeight: 'normal',
+     textOutline: 'none'
+    },
+    formatter: function () {
+     var d = this.series.tooltipOptions.valueDecimals;
+     return Highcharts.numberFormat(this.point.value, (typeof d === 'number') ? d : -1);
+    }
+   }
+  }
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#]
+  {
+   name: '[#TITLE_JS#]',
+   type: 'heatmap',
+   chartsNum: [#NUM#],
+   lineWidth: 0,
+   colsize: 24 * 3600 * 1000,
+   borderWidth: 0,
+   tooltip: {
+    valueSuffix: ' [#UNIT_JS#]'
+   },
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="xrange"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'xrange',
+  renderTo: 'container_[#UNIQ_ID#]',
+  zoomType: 'x',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE_JS#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE_JS#]'
+ },
+ [#endif#]
+ xAxis: {
+  type: 'datetime'
+ },
+ yAxis: {
+  title: {
+   text: ''
+  },
+  reversed: true,
+  min: 0,
+  max: [#STATES_MAX#],
+  categories: [[#begin PROPERTIES#]'[#TITLE_JS#]'[#if LAST!="1"#], [#endif#][#end PROPERTIES#]]
+ },
+ legend: {
+  enabled: false
+ },
+ tooltip: {
+  xDateFormat: '%e.%m %H:%M'
+ },
+ plotOptions: {
+  series: {
+   turboThreshold: 0
+  },
+  xrange: {
+   borderRadius: 3,
+   grouping: false,
+   // xrange colours rows by default and would ignore the colour set for a series
+   colorByPoint: false,
+   dataLabels: {
+    enabled: true,
+    inside: true,
+    style: {
+     fontSize: '10px',
+     fontWeight: 'normal',
+     textOutline: 'none'
+    },
+    // on/off series need no labels, other values are written on the bars (by their names when set)
+    formatter: function () {
+     if (this.point.vl !== undefined) return this.point.vl;
+     return this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1);
+    }
+   }
+  }
+ },
+ series: [
+ [#begin PROPERTIES#]
+  {
+   name: '[#TITLE_JS#]',
+   type: 'xrange',
+   chartsNum: [#NUM#],
+   pointWidth: 18,
+   tooltip: {
+    pointFormatter: function () {
+     var text = (this.vl !== undefined) ? this.vl : Highcharts.numberFormat(this.v, -1) + ' [#UNIT_JS#]';
+     return '<span style="color:' + this.color + '">\u25CF</span> ' + this.series.name + ': <b>' + text + '</b><br/>';
+    }
+   },
+   data: []
+  }[#if LAST!="1"#], [#endif#]
+ [#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="windrose"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  polar: true,
+  type: 'column',
+  renderTo: 'container_[#UNIQ_ID#]',
+  events: {
+   load: requestData[#UNIQ_ID#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE_JS#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE_JS#]'
+ },
+ [#endif#]
+ pane: {
+  size: '80%'
+ },
+ legend: {
+  align: 'right',
+  verticalAlign: 'middle',
+  layout: 'vertical'
+ },
+ xAxis: {
+  tickmarkPlacement: 'on',
+  categories: '<#LANG_CHARTS_COMPASS#>'.split(',')
+ },
+ yAxis: {
+  min: 0,
+  endOnTick: false,
+  showLastLabel: true,
+  reversedStacks: false,
+  title: {
+   text: ''
+  },
+  labels: {
+   format: '{value}%'
+  }
+ },
+ tooltip: {
+  valueSuffix: '%',
+  valueDecimals: 1
+ },
+ plotOptions: {
+  series: {
+   stacking: 'normal',
+   shadow: false,
+   groupPadding: 0,
+   pointPlacement: 'on'
+  }
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#]
+  {
+   name: '[#TITLE_JS#]',
+   chartsNum: -1,
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
+
+[#if SPECIAL="xy"#]
+config[#UNIQ_ID#] = {
+ chart: {
+  type: 'scatter',
+  renderTo: 'container_[#UNIQ_ID#]',
+  zoomType: 'xy',
+  events: {
+   load: requestData[#UNIQ_ID#],
+   [#if SCATTER_Y_TITLE=""#]
+   // with one series there is nothing to plot against it: say what is missing
+   render: function () {
+    var c = this, width = Math.max(100, c.plotWidth - 20);
+    if (!c.chartsNote) {
+     c.chartsNote = c.renderer.text('<#LANG_CHARTS_XY_NEED_Y#>', 0, 0)
+      .css({width: width + 'px', textAlign: 'center', color: '#888', fontSize: '13px'})
+      .add();
+    }
+    c.chartsNote.css({width: width + 'px'});
+    var box = c.chartsNote.getBBox();
+    c.chartsNote.attr({x: c.plotLeft + (c.plotWidth - box.width) / 2, y: c.plotTop + c.plotHeight / 2});
+   }
+   [#endif#]
+  }
+ },
+ accessibility: {
+  enabled: false
+ },
+ title: {
+  text: '[#TITLE_JS#]'
+ },
+ [#if SUBTITLE!=""#]
+ subtitle: {
+  text: '[#SUBTITLE_JS#]'
+ },
+ [#endif#]
+ xAxis: {
+  minPadding: 0.05,
+  maxPadding: 0.05,
+  title: {
+   text: '[#SCATTER_X_TITLE_JS#]'
+  },
+  labels: {
+   format: '{value} [#SCATTER_X_UNIT_JS#]'
+  },
+  gridLineWidth: 1
+ },
+ yAxis: {
+  minPadding: 0.05,
+  maxPadding: 0.05,
+  title: {
+   text: '[#SCATTER_Y_TITLE_JS#]'
+  },
+  labels: {
+   format: '{value} [#SCATTER_Y_UNIT_JS#]'
+  }
+ },
+ tooltip: {
+  headerFormat: '<b>{series.name}</b><br/>',
+  pointFormatter: function () {
+   var y = Highcharts.numberFormat(this.y, -1) + (this.series.tooltipOptions.valueSuffix || '');
+   return Highcharts.numberFormat(this.x, -1) + ' [#SCATTER_X_UNIT_JS#] : <b>' + y + '</b>' + (this.count > 1 ? ' \u00D7' + this.count : '');
+  }
+ },
+ plotOptions: {
+  series: {
+   turboThreshold: 0
+  },
+  scatter: {
+   lineWidth: 0,
+   marker: {
+    radius: 3
+   }
+  }
+ },
+ series: [
+ [#begin PROPERTIES#][#if SIDX!=""#][#if SIDX!="0"#],[#endif#]
+  {
+   name: '[#TITLE_JS#]',
+   type: 'scatter',
+   chartsNum: [#NUM#],
+   tooltip: {
+    valueSuffix: ' [#UNIT_JS#]'
+   },
+   data: []
+  }
+ [#endif SIDX#][#end PROPERTIES#]
+ ]
+};
+[#endif SPECIAL#]
