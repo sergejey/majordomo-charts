@@ -479,7 +479,7 @@ templates/charts/...
 | `xrh` | Высота полосы, px |
 | `fname`, `exset`, `exw`, `csvd` | Имя файла, пункты меню `img`/`data`, ширина картинки, формат CSV `semicolon`/`comma`/`tab` |
 
-Ключи `mjdui` серии: `color`, `width`, `markers` (`on`/`off`), `gradient`, `decimals`, `min`, `max`, `zones` (массив `{from, to, color}`), `atitle`, `opp` (`left`/`right`), `log` (`1` — только больше нуля, `neg` — только меньше нуля, `sym` — в обе стороны от нуля), `logb` (ноль логарифмической шкалы), `dash`, `fop`, `msz`, `msym`, `gap` (минуты), `dl` (`1` — показать, `off` — скрыть), `interp` (`linear`, `smooth`, `stepBefore`, `stepAfter`), `hide`, `states` (текст), `lines` (массив `{value, color, label}`), `bands` (массив `{from, to, color, label}`). Хранятся только значения, отличные от умолчаний.
+Ключи `mjdui` серии: `color`, `width`, `markers` (`on`/`off`), `gradient`, `decimals`, `min`, `max`, `zones` (массив `{from, to, color}`), `atitle`, `opp` (`left`/`right`), `log` (`1` — только больше нуля, `neg` — только меньше нуля, `sym` — в обе стороны от нуля), `logb` (ноль логарифмической шкалы), `dash`, `fop`, `msz`, `msym`, `gap` (минуты), `dl` (`1` — показать, `off` — скрыть), `interp` (`linear`, `smooth`, `stepBefore`, `stepAfter`), `hide`, `states` (текст), `lines` (массив `{value, color, label}`), `bands` (массив `{from, to, color, label}`). Хранятся только значения, отличные от умолчаний. Настройки, которые не относятся к текущему типу серии (например, логарифмическая шкала после смены линии на полосы состояний), сохраняются, но не применяются: при возврате к прежнему типу они снова действуют.
 
 Все значения проверяются на сервере. Цвета принимаются только в виде `#rgb`/`#rrggbb`, числа — в допустимых пределах.
 

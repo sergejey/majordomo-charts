@@ -448,6 +448,43 @@ class charts extends module
         return $res;
     }
 
+    // series types each option applies to, as the editor shows them (charts_edit_data.html and seriesUiFields)
+    function seriesUiTypes()
+    {
+        $value = 'spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge';
+        $axis = 'spline spline_min line step column delta area area_stack arearange columnrange scatter';
+        $types = array(
+            'color' => 'spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange scatter xy solidgauge',
+            'width' => 'spline spline_min line step area area_stack arearange',
+            'markers' => 'spline line step area area_stack arearange',
+            'decimals' => $value . ' pie',
+            'min' => $value,
+            'max' => $value,
+            'zones' => $value,
+            'gradient' => 'area area_stack arearange solidgauge',
+            'lines' => $axis,
+            'bands' => $axis,
+        );
+        foreach ($this->seriesUiFields() as $field) {
+            $types[$field[0]] = $field['types'];
+        }
+        return $types;
+    }
+
+    // options kept from another type of the series stay stored but are not applied:
+    // a log scale set for a line would break state bars or a heatmap
+    function seriesUiForType($ui, $type)
+    {
+        if ((string)$type === '') return $ui;
+        $empty = $this->sanitizeSeriesUi(array());
+        foreach ($this->seriesUiTypes() as $k => $types) {
+            if (array_key_exists($k, $ui) && !in_array($type, explode(' ', $types), true)) {
+                $ui[$k] = $empty[$k];
+            }
+        }
+        return $ui;
+    }
+
     function uiLang($key)
     {
         return defined('LANG_' . $key) ? constant('LANG_' . $key) : $key;
@@ -1224,7 +1261,7 @@ class charts extends module
             foreach ($properties as $i => $prop) {
                 list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
                 $properties[$i]['SETTINGS'] = $raw;
-                $properties[$i]['UI'] = $this->uiJson($series_ui);
+                $properties[$i]['UI'] = $this->uiJson($this->seriesUiForType($series_ui, isset($prop['TYPE']) ? $prop['TYPE'] : ''));
                 if (is_array($preview)) {
                     $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
                 }
