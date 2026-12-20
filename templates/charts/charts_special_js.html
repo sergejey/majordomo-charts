@@ -174,8 +174,11 @@ config[#UNIQ_ID#] = {
     },
     // on/off series need no labels, other values are written on the bars (by their names when set)
     formatter: function () {
-     if (this.point.vl !== undefined) return this.point.vl;
-     return this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1);
+     var text = (this.point.vl !== undefined) ? this.point.vl : (this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1));
+     // a label wider than its bar would stand alone over a thin line
+     var w = this.point.shapeArgs && this.point.shapeArgs.width;
+     if (text === null || (typeof w === 'number' && w < String(text).length * 7 + 8)) return null;
+     return text;
     }
    }
   }

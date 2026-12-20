@@ -197,6 +197,11 @@ $dictionary = array(
 	'CHARTS_SHORT_MINUTES' => 'min',
 	'CHARTS_DECIMAL_POINT' => '.',
 	'CHARTS_THOUSANDS_SEP' => ' ',
+	'CHARTS_INTERP' => 'Line interpolation',
+	'CHARTS_INTERP_LINEAR' => 'Linear',
+	'CHARTS_INTERP_SMOOTH' => 'Smooth',
+	'CHARTS_INTERP_STEP_BEFORE' => 'Step before',
+	'CHARTS_INTERP_STEP_AFTER' => 'Step after',
 );
 
 foreach ($dictionary as $key => $value) {

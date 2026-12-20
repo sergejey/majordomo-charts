@@ -197,6 +197,11 @@ $dictionary = array(
 	'CHARTS_SHORT_MINUTES' => 'мин',
 	'CHARTS_DECIMAL_POINT' => ',',
 	'CHARTS_THOUSANDS_SEP' => ' ',
+	'CHARTS_INTERP' => 'Интерполяция линии',
+	'CHARTS_INTERP_LINEAR' => 'Прямые отрезки',
+	'CHARTS_INTERP_SMOOTH' => 'Сглаженная',
+	'CHARTS_INTERP_STEP_BEFORE' => 'Ступенька до точки',
+	'CHARTS_INTERP_STEP_AFTER' => 'Ступенька после точки',
 );
 
 foreach ($dictionary as $key => $value) {

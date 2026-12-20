@@ -330,7 +330,9 @@ class charts extends module
             'fop' => array('int0', 0, 100),
             'msz' => array('int', 1, 12),
             'msym' => array('option', array('circle', 'square', 'diamond', 'triangle', 'triangle-down')),
-            'dl' => array('bool'),
+            // '1' shows values on the chart, 'off' hides those a type shows by default
+            'dl' => array('option', array('1', 'off')),
+            'interp' => array('option', array('linear', 'smooth', 'stepBefore', 'stepAfter')),
             'hide' => array('bool'),
             'gap' => array('int', 1, 10080),
             'states' => array('mtext', 400),
@@ -407,7 +409,8 @@ class charts extends module
             array('msz', 'number', 'CHARTS_MARKER_SIZE', 'types' => $points, 'unit' => 'px'),
             array('msym', 'select', 'CHARTS_MARKER_SYMBOL', 'types' => $points, 'empty' => 'CHARTS_AUTO', 'options' => array('circle' => '●', 'square' => '■', 'diamond' => '◆', 'triangle' => '▲', 'triangle-down' => '▼')),
             array('gap', 'number', 'CHARTS_GAP', 'types' => 'spline spline_min line step area area_stack column', 'unit' => 'CHARTS_SHORT_MINUTES', 'hint' => 'CHARTS_GAP_HINT'),
-            array('dl', 'check', 'CHARTS_DATA_LABELS', 'types' => 'spline spline_min line step column delta area area_stack bar'),
+            array('interp', 'select', 'CHARTS_INTERP', 'types' => $lines, 'empty' => 'CHARTS_AUTO', 'options' => array('linear' => 'CHARTS_INTERP_LINEAR', 'smooth' => 'CHARTS_INTERP_SMOOTH', 'stepBefore' => 'CHARTS_INTERP_STEP_BEFORE', 'stepAfter' => 'CHARTS_INTERP_STEP_AFTER')),
+            array('dl', 'select', 'CHARTS_DATA_LABELS', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange gauge solidgauge bar', 'empty' => 'CHARTS_AUTO', 'options' => array('1' => 'SHOW', 'off' => 'HIDE')),
             array('hide', 'check', 'CHARTS_HIDDEN', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange scatter xrange', 'hint' => 'CHARTS_HIDDEN_HINT'),
             array('states', 'textarea', 'CHARTS_STATE_NAMES', 'types' => 'xrange', 'placeholder' => "0=Off\n1=On\n2=Alarm #ff0000", 'hint' => 'CHARTS_STATE_NAMES_HINT'),
         );

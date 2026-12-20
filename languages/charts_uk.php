@@ -198,6 +198,11 @@ $dictionary = array(
 	'CHARTS_SHORT_MINUTES' => 'хв',
 	'CHARTS_DECIMAL_POINT' => ',',
 	'CHARTS_THOUSANDS_SEP' => ' ',
+	'CHARTS_INTERP' => 'Інтерполяція лінії',
+	'CHARTS_INTERP_LINEAR' => 'Прямі відрізки',
+	'CHARTS_INTERP_SMOOTH' => 'Згладжена',
+	'CHARTS_INTERP_STEP_BEFORE' => 'Сходинка до точки',
+	'CHARTS_INTERP_STEP_AFTER' => 'Сходинка після точки',
 );
 
 foreach ($dictionary as $key => $value) {

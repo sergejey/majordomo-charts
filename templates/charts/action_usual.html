@@ -940,6 +940,17 @@
      if (yAxes[i][k] && yAxes[i][k].style && type !== 'solidgauge') yAxes[i][k].style.color = color;
     });
    }
+   // line interpolation as in Grafana; step "after" holds a value until the next record
+   if (su.interp) {
+    var before = s.type || type;
+    var smoothOf = {line: 'spline', area: 'areaspline', arearange: 'areasplinerange'};
+    var linearOf = {spline: 'line', areaspline: 'area', areasplinerange: 'arearange'};
+    var turned = (su.interp === 'smooth') ? smoothOf[before] : linearOf[before];
+    if (turned) s.type = turned;
+    s.step = {stepBefore: 'right', stepAfter: 'left'}[su.interp] || false;
+    var areaStack = config.plotOptions && config.plotOptions.area && config.plotOptions.area.stacking;
+    if (turned && areaStack && turned.indexOf('area') === 0) s.stacking = areaStack;
+   }
    // only series drawn with a line: a heatmap or scatter would join all its points with it
    // (a width kept from an earlier type of the series)
    var lineTypes = ['line', 'spline', 'area', 'areaspline', 'arearange', 'areasplinerange'];
@@ -951,7 +962,9 @@
    if (su.msz || su.msym) {
     s.marker = Highcharts.merge(s.marker || {}, su.msz ? {radius: su.msz} : {}, su.msym ? {symbol: su.msym} : {});
    }
-   if (su.dl) {
+   if (su.dl === 'off') {
+    s.dataLabels = Highcharts.merge(s.dataLabels || {}, {enabled: false});
+   } else if (su.dl) {
     s.dataLabels = Highcharts.merge(s.dataLabels || {}, {enabled: true});
     if (su.decimals !== '' && su.decimals !== undefined) s.dataLabels.format = '{y:.' + su.decimals + 'f}';
    }
