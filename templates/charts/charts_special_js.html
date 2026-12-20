@@ -164,6 +164,8 @@ config[#UNIQ_ID#] = {
    grouping: false,
    // xrange colours rows by default and would ignore the colour set for a series
    colorByPoint: false,
+   // short runs (a door open for a minute over days) stay visible as thin bars
+   minPointLength: 3,
    dataLabels: {
     enabled: true,
     inside: true,
