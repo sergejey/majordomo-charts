@@ -183,9 +183,37 @@
   flush();
   return out;
  }
+ // a logarithmic axis has no place for zero and negative values: Highcharts stops with
+ // error #10 or draws them off the plot, so they become gaps
+ function chartsLogSafe(series, data, kind) {
+  var y = series.yAxis;
+  if (!y || !(y.logarithmic || y.options.type === 'logarithmic') || !Highcharts.isArray(data)) return data;
+  var last = (kind === 'range') ? 2 : 1;
+  return data.map(function (p) {
+   if (!Highcharts.isArray(p)) return p;
+   for (var n = 1; n <= last && n < p.length; n++) {
+    if (typeof p[n] === 'number' && p[n] <= 0) {
+     var gap = p.slice();
+     for (var k = 1; k <= last && k < gap.length; k++) gap[k] = null;
+     return gap;
+    }
+   }
+   return p;
+  });
+ }
  function chartsSetHistory(series, data, kind, idx) {
   if (!series) return;
   var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
+  if (kind !== 'states' && kind !== 'wind' && kind !== 'heat') {
+   var safe = chartsLogSafe(series, data, kind);
+   // nothing above zero (outdoor temperature): the axis goes back to linear instead of an empty chart
+   var shown = safe.some(function (p) { return Highcharts.isArray(p) && typeof p[1] === 'number'; });
+   if (safe !== data && !shown && series.yAxis) {
+    series.yAxis.update({type: 'linear'}, false);
+   } else {
+    data = safe;
+   }
+  }
   if (kind === 'states') {
    // [from, to, value] runs become bars on row idx; on/off keeps the series colour,
    // other values get a colour each (a few values) or a blue-to-red scale (many values)
@@ -489,10 +517,13 @@
   if (su.log) {
    axis.type = 'logarithmic';
    if (typeof axis.min === 'number' && axis.min <= 0) delete axis.min;
+   if (typeof axis.max === 'number' && axis.max <= 0) delete axis.max;
   }
   if (su.opp) axis.opposite = (su.opp === 'right');
   if (su.atitle && !cu.noatitle) axis.title = Highcharts.merge(axis.title || {}, {text: su.atitle});
+  var log = (axis.type === 'logarithmic');
   (su.lines || []).forEach(function (l) {
+   if (log && l.value <= 0) return;
    var c = l.color || '#888888';
    axis.plotLines = (axis.plotLines || []).concat([{
     value: l.value, color: c, width: 2, dashStyle: 'ShortDash', zIndex: 4,
@@ -501,8 +532,12 @@
   });
   (su.bands || []).forEach(function (b) {
    var c = b.color || '#888888';
+   var lo = Math.min(b.from, b.to), hi = Math.max(b.from, b.to);
+   if (log && hi <= 0) return;
+   // the part below zero is cut: the band starts at the bottom of the axis
+   if (log && lo <= 0) lo = hi / 1e6;
    axis.plotBands = (axis.plotBands || []).concat([{
-    from: Math.min(b.from, b.to), to: Math.max(b.from, b.to), color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
+    from: lo, to: hi, color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
     label: b.label ? {text: b.label, align: 'left', x: 4, style: {color: c}} : undefined
    }]);
   });
