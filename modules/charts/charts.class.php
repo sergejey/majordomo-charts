@@ -325,6 +325,8 @@ class charts extends module
         return array(
             // '1' logarithmic for values above zero, 'sym' logarithmic in both directions from zero
             'log' => array('option', array('1', 'sym')),
+            // the logarithm counts from this value instead of zero
+            'logb' => array('num'),
             'opp' => array('option', array('left', 'right')),
             'atitle' => array('text', 60),
             'dash' => array('option', array('ShortDash', 'ShortDot', 'Dot', 'Dash', 'LongDash', 'DashDot')),
@@ -405,6 +407,7 @@ class charts extends module
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
             array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
+            array('logb', 'number', 'CHARTS_LOG_BASE', 'types' => $axis . ' xy', 'step' => 'any', 'placeholder' => '0', 'hint' => 'CHARTS_LOG_BASE_HINT'),
             array('dash', 'select', 'CHARTS_DASH', 'types' => $lines, 'empty' => 'CHARTS_DASH_SOLID', 'options' => array('ShortDash' => '- - - -', 'ShortDot' => '· · · ·', 'Dot' => '•  •  •', 'Dash' => '— — —', 'LongDash' => '—— ——', 'DashDot' => '— · — ·')),
             array('fop', 'number', 'CHARTS_FILL_OPACITY', 'types' => 'area area_stack arearange', 'unit' => '%'),
             array('msz', 'number', 'CHARTS_MARKER_SIZE', 'types' => $points, 'unit' => 'px'),
@@ -481,7 +484,8 @@ class charts extends module
         }
         if ($kind == 'number') {
             if ($value === 0) $value = '';
-            $html = '<input type="number" class="form-control"' . $attr . ' value="' . $esc($value) . '"' . $placeholder . '>';
+            $step = isset($field['step']) ? ' step="' . $esc($field['step']) . '"' : '';
+            $html = '<input type="number" class="form-control"' . $attr . $step . ' value="' . $esc($value) . '"' . $placeholder . '>';
             if (isset($field['unit'])) {
                 $unit = $this->uiLang($field['unit']);
                 if (strpos($unit, '|') !== false) {
@@ -617,6 +621,8 @@ class charts extends module
                 if ($v === '' || !is_numeric($v)) return 0;
                 $n = (int)$v;
                 return ($n >= $spec[1] && $n <= $spec[2]) ? $n : 0;
+            case 'num':
+                return $this->uiNumber($v);
             case 'int0':
                 // zero is a real value here, so the default is the empty string
                 $v = trim((string)$v);
