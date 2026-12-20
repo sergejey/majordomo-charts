@@ -203,6 +203,8 @@ $dictionary = array(
 	'CHARTS_INTERP_SMOOTH' => 'Згладжена',
 	'CHARTS_INTERP_STEP_BEFORE' => 'Сходинка до точки',
 	'CHARTS_INTERP_STEP_AFTER' => 'Сходинка після точки',
+	'CHARTS_LOG_POSITIVE' => 'Лише більше нуля',
+	'CHARTS_LOG_SIGNED' => 'З нулем і мінусами',
 );
 
 foreach ($dictionary as $key => $value) {

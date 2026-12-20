@@ -188,6 +188,7 @@
  function chartsLogSafe(series, data, kind) {
   var y = series.yAxis;
   if (!y || !(y.logarithmic || y.options.type === 'logarithmic') || !Highcharts.isArray(data)) return data;
+  if (y.options.custom && y.options.custom.chartsSymLog) return data;
   var last = (kind === 'range') ? 2 : 1;
   return data.map(function (p) {
    if (!Highcharts.isArray(p)) return p;
@@ -513,15 +514,41 @@
   return map;
  }
  // reference lines, bands, log scale, side and title of the value axis of a series
+ // logarithmic in both directions from zero (as the Highcharts demo for negative values):
+ // |x| below 10 is drawn closer to linear, so 0 has a place and the sign is kept
+ function chartsSymLog() {
+  if (window.chartsSymLogReady) return;
+  window.chartsSymLogReady = true;
+  Highcharts.addEvent(Highcharts.Axis, 'afterInit', function () {
+   var log = this.logarithmic;
+   if (!log || !this.options.custom || !this.options.custom.chartsSymLog) return;
+   this.positiveValuesOnly = false;
+   log.log2lin = function (num) {
+    var a = Math.abs(num);
+    if (a < 10) a += (10 - a) / 10;
+    var r = Math.log(a) / Math.LN10;
+    return num < 0 ? -r : r;
+   };
+   log.lin2log = function (num) {
+    var r = Math.pow(10, Math.abs(num));
+    if (r < 10) r = (10 * (r - 1)) / (10 - 1);
+    return num < 0 ? -r : r;
+   };
+  });
+ }
  function chartsAxisUi(axis, su, cu) {
-  if (su.log) {
+  if (su.log === 'sym') {
+   chartsSymLog();
+   axis.type = 'logarithmic';
+   axis.custom = Highcharts.merge(axis.custom || {}, {chartsSymLog: true});
+  } else if (su.log) {
    axis.type = 'logarithmic';
    if (typeof axis.min === 'number' && axis.min <= 0) delete axis.min;
    if (typeof axis.max === 'number' && axis.max <= 0) delete axis.max;
   }
   if (su.opp) axis.opposite = (su.opp === 'right');
   if (su.atitle && !cu.noatitle) axis.title = Highcharts.merge(axis.title || {}, {text: su.atitle});
-  var log = (axis.type === 'logarithmic');
+  var log = (axis.type === 'logarithmic' && su.log !== 'sym');
   (su.lines || []).forEach(function (l) {
    if (log && l.value <= 0) return;
    var c = l.color || '#888888';

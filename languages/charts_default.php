@@ -202,6 +202,8 @@ $dictionary = array(
 	'CHARTS_INTERP_SMOOTH' => 'Smooth',
 	'CHARTS_INTERP_STEP_BEFORE' => 'Step before',
 	'CHARTS_INTERP_STEP_AFTER' => 'Step after',
+	'CHARTS_LOG_POSITIVE' => 'Above zero only',
+	'CHARTS_LOG_SIGNED' => 'With zero and negatives',
 );
 
 foreach ($dictionary as $key => $value) {

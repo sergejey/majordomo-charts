@@ -323,7 +323,8 @@ class charts extends module
     function seriesUiSchema()
     {
         return array(
-            'log' => array('bool'),
+            // '1' logarithmic for values above zero, 'sym' logarithmic in both directions from zero
+            'log' => array('option', array('1', 'sym')),
             'opp' => array('option', array('left', 'right')),
             'atitle' => array('text', 60),
             'dash' => array('option', array('ShortDash', 'ShortDot', 'Dot', 'Dash', 'LongDash', 'DashDot')),
@@ -403,7 +404,7 @@ class charts extends module
         return array(
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
-            array('log', 'check', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy'),
+            array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
             array('dash', 'select', 'CHARTS_DASH', 'types' => $lines, 'empty' => 'CHARTS_DASH_SOLID', 'options' => array('ShortDash' => '- - - -', 'ShortDot' => '· · · ·', 'Dot' => '•  •  •', 'Dash' => '— — —', 'LongDash' => '—— ——', 'DashDot' => '— · — ·')),
             array('fop', 'number', 'CHARTS_FILL_OPACITY', 'types' => 'area area_stack arearange', 'unit' => '%'),
             array('msz', 'number', 'CHARTS_MARKER_SIZE', 'types' => $points, 'unit' => 'px'),

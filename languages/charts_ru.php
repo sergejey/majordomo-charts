@@ -202,6 +202,8 @@ $dictionary = array(
 	'CHARTS_INTERP_SMOOTH' => 'Сглаженная',
 	'CHARTS_INTERP_STEP_BEFORE' => 'Ступенька до точки',
 	'CHARTS_INTERP_STEP_AFTER' => 'Ступенька после точки',
+	'CHARTS_LOG_POSITIVE' => 'Только больше нуля',
+	'CHARTS_LOG_SIGNED' => 'С нулём и минусами',
 );
 
 foreach ($dictionary as $key => $value) {
