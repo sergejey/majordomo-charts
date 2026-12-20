@@ -191,11 +191,12 @@
   var custom = y.options.custom || {};
   if (custom.chartsSymLog) return data;
   var base = (typeof custom.chartsLogBase === 'number') ? custom.chartsLogBase : 0;
+  var down = !!custom.chartsLogDown;
   var last = (kind === 'range') ? 2 : 1;
   return data.map(function (p) {
    if (!Highcharts.isArray(p)) return p;
    for (var n = 1; n <= last && n < p.length; n++) {
-    if (typeof p[n] === 'number' && p[n] <= base) {
+    if (typeof p[n] === 'number' && (down ? p[n] >= base : p[n] <= base)) {
      var gap = p.slice();
      for (var k = 1; k <= last && k < gap.length; k++) gap[k] = null;
      return gap;
@@ -541,6 +542,16 @@
      if (r < 10) r = (10 * (r - 1)) / (10 - 1);
      return round(num < 0 ? -r : r);
     };
+   } else if (typeof custom.chartsLogBase === 'number' && custom.chartsLogDown) {
+    // below the base: orders grow downwards, the axis still increases with the value
+    var top = custom.chartsLogBase;
+    this.positiveValuesOnly = false;
+    log.log2lin = function (num) {
+     return -Math.log(Math.max(top - num, 1e-12)) / Math.LN10;
+    };
+    log.lin2log = function (num) {
+     return round(top - Math.pow(10, -num));
+    };
    } else if (typeof custom.chartsLogBase === 'number') {
     var base = custom.chartsLogBase;
     this.positiveValuesOnly = false;
@@ -575,11 +586,12 @@
   return picked.length >= 2 ? picked : undefined;
  }
  function chartsAxisUi(axis, su, cu) {
-  var base = (su.log === '1' || su.log === 1) && typeof su.logb === 'number' ? su.logb : 0;
-  if (su.log === 'sym' || base) {
+  var down = (su.log === 'neg');
+  var base = (su.log && su.log !== 'sym' && typeof su.logb === 'number') ? su.logb : 0;
+  if (su.log === 'sym' || base || down) {
    chartsSymLog();
    axis.type = 'logarithmic';
-   axis.custom = Highcharts.merge(axis.custom || {}, su.log === 'sym' ? {chartsSymLog: true} : {chartsLogBase: base});
+   axis.custom = Highcharts.merge(axis.custom || {}, su.log === 'sym' ? {chartsSymLog: true} : {chartsLogBase: base, chartsLogDown: down});
    if (!axis.tickPositioner && !axis.tickPositions) {
     axis.tickPositioner = chartsNiceLogTicks;
     // ticks lie inside the data: the axis must not shrink to them
@@ -589,15 +601,19 @@
   } else if (su.log) {
    axis.type = 'logarithmic';
   }
+  // a bound on the wrong side of the base has no place on the scale
+  var outside = function (v) {
+   return down ? v >= base : v <= base;
+  };
   if (su.log && su.log !== 'sym') {
-   if (typeof axis.min === 'number' && axis.min <= base) delete axis.min;
-   if (typeof axis.max === 'number' && axis.max <= base) delete axis.max;
+   if (typeof axis.min === 'number' && outside(axis.min)) delete axis.min;
+   if (typeof axis.max === 'number' && outside(axis.max)) delete axis.max;
   }
   if (su.opp) axis.opposite = (su.opp === 'right');
   if (su.atitle && !cu.noatitle) axis.title = Highcharts.merge(axis.title || {}, {text: su.atitle});
   var log = (axis.type === 'logarithmic' && su.log !== 'sym');
   (su.lines || []).forEach(function (l) {
-   if (log && l.value <= base) return;
+   if (log && outside(l.value)) return;
    var c = l.color || '#888888';
    axis.plotLines = (axis.plotLines || []).concat([{
     value: l.value, color: c, width: 2, dashStyle: 'ShortDash', zIndex: 4,
@@ -607,9 +623,10 @@
   (su.bands || []).forEach(function (b) {
    var c = b.color || '#888888';
    var lo = Math.min(b.from, b.to), hi = Math.max(b.from, b.to);
-   if (log && hi <= base) return;
-   // the part below the base is cut: the band starts at the bottom of the axis
-   if (log && lo <= base) lo = base + (hi - base) / 1e6;
+   if (log && (down ? lo >= base : hi <= base)) return;
+   // the part past the base is cut: the band ends at the edge of the axis
+   if (log && !down && lo <= base) lo = base + (hi - base) / 1e6;
+   if (log && down && hi >= base) hi = base - (base - lo) / 1e6;
    axis.plotBands = (axis.plotBands || []).concat([{
     from: lo, to: hi, color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
     label: b.label ? {text: b.label, align: 'left', x: 4, style: {color: c}} : undefined

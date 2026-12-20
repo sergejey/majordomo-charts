@@ -323,8 +323,8 @@ class charts extends module
     function seriesUiSchema()
     {
         return array(
-            // '1' logarithmic for values above zero, 'sym' logarithmic in both directions from zero
-            'log' => array('option', array('1', 'sym')),
+            // '1' logarithmic above zero, 'neg' below zero (orders grow downwards), 'sym' both ways
+            'log' => array('option', array('1', 'neg', 'sym')),
             // the logarithm counts from this value instead of zero
             'logb' => array('num'),
             'opp' => array('option', array('left', 'right')),
@@ -406,7 +406,7 @@ class charts extends module
         return array(
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
-            array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
+            array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'neg' => 'CHARTS_LOG_NEGATIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
             array('logb', 'number', 'CHARTS_LOG_BASE', 'types' => $axis . ' xy', 'step' => 'any', 'placeholder' => '0', 'hint' => 'CHARTS_LOG_BASE_HINT'),
             array('dash', 'select', 'CHARTS_DASH', 'types' => $lines, 'empty' => 'CHARTS_DASH_SOLID', 'options' => array('ShortDash' => '- - - -', 'ShortDot' => '· · · ·', 'Dot' => '•  •  •', 'Dash' => '— — —', 'LongDash' => '—— ——', 'DashDot' => '— · — ·')),
             array('fop', 'number', 'CHARTS_FILL_OPACITY', 'types' => 'area area_stack arearange', 'unit' => '%'),

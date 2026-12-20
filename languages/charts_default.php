@@ -205,7 +205,8 @@ $dictionary = array(
 	'CHARTS_LOG_POSITIVE' => 'Above zero only',
 	'CHARTS_LOG_SIGNED' => 'With zero and negatives',
 	'CHARTS_LOG_BASE' => 'Zero of the log scale',
-	'CHARTS_LOG_BASE_HINT' => 'For the above zero only option: the logarithm counts from this value, e.g. -40 for outdoor temperature. Values not above it become gaps. Empty means zero.',
+	'CHARTS_LOG_BASE_HINT' => 'For the above zero and below zero options: the logarithm counts from this value, e.g. -40 for outdoor temperature or 0 for a signal level in dBm. Values on the other side of it become gaps. Empty means zero.',
+	'CHARTS_LOG_NEGATIVE' => 'Below zero only (orders downwards)',
 );
 
 foreach ($dictionary as $key => $value) {
