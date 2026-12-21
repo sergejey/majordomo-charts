@@ -1221,7 +1221,6 @@
         height: 22px;
         margin: 0 0 4px;
     }
-    /* only charts without their own theme blend into the page */
     /* the export button may lie over the plot: faint at rest, full on hover, tap or while its menu is open */
     .highcharts-contextbutton {
         opacity: 0.3;
@@ -1318,6 +1317,7 @@
         line-height: 32px;
         cursor: pointer;
     }
+    /* charts blend into the page (scene wallpaper) unless a widget background is set */
     .charts-transparent .highcharts-background {
         fill: rgba(0, 0, 0, 0);
     }
@@ -1404,7 +1404,7 @@
 [#if PBTN="1"#]
 <div class="charts-period-btns btn-group btn-group-xs" id="chartsPeriod_[#UNIQ_ID#]">[#begin PBTN_LIST#]<button type="button" class="btn btn-default[#if ACTIVE="1"#] active[#endif#]" data-hd="[#HD#]" data-ht="[#HT#]">[#TITLE#]</button>[#end PBTN_LIST#]</div>
 [#endif PBTN#]
-<div id="container_[#UNIQ_ID#]"[#if THEME=""#] class="charts-transparent"[#endif#] style="width:[#WIDTH#]; height:[#if PBTN="1"#]calc([#HEIGHT#] - 26px)[#else#][#HEIGHT#][#endif#];"></div>
+<div id="container_[#UNIQ_ID#]" class="charts-transparent" style="width:[#WIDTH#]; height:[#if PBTN="1"#]calc([#HEIGHT#] - 26px)[#else#][#HEIGHT#][#endif#];"></div>
 <script language="javascript">
 var chartUpdateTimer[#UNIQ_ID#];
 // period chosen with the buttons over the chart (empty: the saved one)
@@ -1460,6 +1460,8 @@ return false;
 $(function () {
     var config[#UNIQ_ID#] = {};
     var chartUi[#UNIQ_ID#] = [#CHART_UI#];
+    // the chart shows the page (scene wallpaper) through, as before; a widget background chosen in the editor covers it
+    if (chartUi[#UNIQ_ID#].bg) $('#container_[#UNIQ_ID#]').removeClass('charts-transparent');
     var seriesUi[#UNIQ_ID#] = [[#begin PROPERTIES#][#UI#][#if LAST!="1"#],[#endif#][#end PROPERTIES#]];
     window.chartsDialMode = chartUi[#UNIQ_ID#].dial || '';
 
