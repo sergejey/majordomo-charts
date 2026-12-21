@@ -418,21 +418,34 @@ templates/charts/...
 
 Метод `charts::getImage($chart_id, $height, $width, $path)` рисует PNG графика, сохраняет его в `$path` (по умолчанию в `cms/cached/`) и возвращает путь от корня сайта. `charts::getImageData($chart_id, $height, $width)` возвращает тот же PNG строкой, без записи на диск, или `false`.
 
-Пример: отправка в Telegram модулем telegram.
+Пример: отправка в Telegram модулем telegram. Сценарий пишет каждый шаг на экран (кнопка «Выполнить») и в журнал `charts_telegram`, поэтому видно, где остановилось, и при запуске по расписанию.
 
 ```php
 include_once(DIR_MODULES . 'charts/charts.class.php');
 include_once(DIR_MODULES . 'telegram/telegram.class.php');
-$file = ROOT . 'cms/cached/chart_5.png';
-if ((new charts())->getImage(5, 400, 800, $file)) {
-    (new telegram())->sendImageToUser(123456789, $file, 'Температура');
+$id = 5;              // номер графика (id в адресе редактора)
+$chat = 123456789;    // id чата в Telegram (модуль telegram, вкладка пользователей)
+$file = ROOT . 'cms/cached/chart_' . $id . '.png';
+$log = function ($s) { echo $s, "<br>\n"; DebMes($s, 'charts_telegram'); };
+
+$t = microtime(true);
+if (!(new charts())->getImage($id, 400, 800, $file)) {
+    $log("график $id: картинки нет (откройте график в редакторе, причина в журнале charts)");
+    return;
 }
+$log(sprintf('график %d: %d байт за %.1f с', $id, filesize($file), microtime(true) - $t));
+
+$t = microtime(true);
+$res = (new telegram())->sendImageToUser($chat, $file, 'График');
+$log(sprintf('telegram: ответ %s за %.1f с', var_export($res, true), microtime(true) - $t));
 ```
+
+Модуль telegram на `sendImageToUser()` возвращает `null` — это нормально. Ошибка `Undefined variable: res` в модуле telegram означает, что пользователя с таким id чата в нём нет: проверьте id или отправьте всем администраторам через `sendImageToAdmin($file, 'График')`.
 
 Откуда берётся картинка, задаётся в списке графиков кнопкой «Настройки»:
 
 - **по умолчанию** — сервер экспорта Highcharts (`export.highcharts.com`), точный вид Highcharts. Если он недоступен (нет интернета, блокировка, нет ответа за 20 с), картинка рисуется на самом сервере MajorDoMo;
-- **«рисовать только на этом сервере»** — картинка всегда рисуется на месте, на сервер экспорта ничего не отправляется.
+- **«Только локальный экспорт картинок»** — картинка всегда рисуется на месте, на сервер экспорта ничего не отправляется.
 
 На месте картинка рисуется средствами PHP (расширение GD со шрифтами FreeType), без браузера и Node.js, за доли секунды. Шрифт DejaVu Sans берётся из `3rdparty/jpgraph/fonts` ядра MajorDoMo, на Android при его отсутствии — Roboto из системы.
 

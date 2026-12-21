@@ -13,9 +13,10 @@
 </p>
 <div class="collapse" id="chartsSettings">
  <form action="?" method="post" class="well well-sm">
-  <div class="checkbox">
-   <label><input type="checkbox" name="image_local_only" value="1"[#if IMAGE_LOCAL_ONLY="1"#] checked[#endif#]> <#LANG_CHARTS_IMAGE_LOCAL_ONLY#></label>
-  </div>
+  <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0 0 10px">
+   <input type="checkbox" name="image_local_only" value="1" style="margin:0;flex:none"[#if IMAGE_LOCAL_ONLY="1"#] checked[#endif#]>
+   <span><#LANG_CHARTS_IMAGE_LOCAL_ONLY#></span>
+  </label>
   <button type="submit" class="btn btn-primary"><#LANG_SUBMIT#></button>
   <input type="hidden" name="data_source" value="charts">
   <input type="hidden" name="view_mode" value="update_settings">
