@@ -183,9 +183,41 @@
   flush();
   return out;
  }
+ // a logarithmic axis has no place for zero and negative values: Highcharts stops with
+ // error #10 or draws them off the plot, so they become gaps
+ function chartsLogSafe(series, data, kind) {
+  var y = series.yAxis;
+  if (!y || !(y.logarithmic || y.options.type === 'logarithmic') || !Highcharts.isArray(data)) return data;
+  var custom = y.options.custom || {};
+  if (custom.chartsSymLog) return data;
+  var base = (typeof custom.chartsLogBase === 'number') ? custom.chartsLogBase : 0;
+  var down = !!custom.chartsLogDown;
+  var last = (kind === 'range') ? 2 : 1;
+  return data.map(function (p) {
+   if (!Highcharts.isArray(p)) return p;
+   for (var n = 1; n <= last && n < p.length; n++) {
+    if (typeof p[n] === 'number' && (down ? p[n] >= base : p[n] <= base)) {
+     var gap = p.slice();
+     for (var k = 1; k <= last && k < gap.length; k++) gap[k] = null;
+     return gap;
+    }
+   }
+   return p;
+  });
+ }
  function chartsSetHistory(series, data, kind, idx) {
   if (!series) return;
   var chart = series.chart, axis = (chart.xAxis && chart.xAxis[0]) || {};
+  if (kind !== 'states' && kind !== 'wind' && kind !== 'heat') {
+   var safe = chartsLogSafe(series, data, kind);
+   // nothing above zero (outdoor temperature): the axis goes back to linear instead of an empty chart
+   var shown = safe.some(function (p) { return Highcharts.isArray(p) && typeof p[1] === 'number'; });
+   if (safe !== data && !shown && series.yAxis) {
+    series.yAxis.update({type: 'linear'}, false);
+   } else {
+    data = safe;
+   }
+  }
   if (kind === 'states') {
    // [from, to, value] runs become bars on row idx; on/off keeps the series colour,
    // other values get a colour each (a few values) or a blue-to-red scale (many values)
@@ -485,14 +517,103 @@
   return map;
  }
  // reference lines, bands, log scale, side and title of the value axis of a series
+ // logarithmic in both directions from zero (as the Highcharts demo for negative values):
+ // |x| below 10 is drawn closer to linear, so 0 has a place and the sign is kept
+ // a shifted base: log(x - base), so the scale starts below zero and grows by orders upwards
+ function chartsSymLog() {
+  if (window.chartsSymLogReady) return;
+  window.chartsSymLogReady = true;
+  var round = function (v) {
+   return parseFloat(v.toPrecision(12));
+  };
+  Highcharts.addEvent(Highcharts.Axis, 'afterInit', function () {
+   var log = this.logarithmic, custom = this.options.custom || {};
+   if (!log) return;
+   if (custom.chartsSymLog) {
+    this.positiveValuesOnly = false;
+    log.log2lin = function (num) {
+     var a = Math.abs(num);
+     if (a < 10) a += (10 - a) / 10;
+     var r = Math.log(a) / Math.LN10;
+     return num < 0 ? -r : r;
+    };
+    log.lin2log = function (num) {
+     var r = Math.pow(10, Math.abs(num));
+     if (r < 10) r = (10 * (r - 1)) / (10 - 1);
+     return round(num < 0 ? -r : r);
+    };
+   } else if (typeof custom.chartsLogBase === 'number' && custom.chartsLogDown) {
+    // below the base: orders grow downwards, the axis still increases with the value
+    var top = custom.chartsLogBase;
+    this.positiveValuesOnly = false;
+    log.log2lin = function (num) {
+     return -Math.log(Math.max(top - num, 1e-12)) / Math.LN10;
+    };
+    log.lin2log = function (num) {
+     return round(top - Math.pow(10, -num));
+    };
+   } else if (typeof custom.chartsLogBase === 'number') {
+    var base = custom.chartsLogBase;
+    this.positiveValuesOnly = false;
+    log.log2lin = function (num) {
+     return Math.log(Math.max(num - base, 1e-12)) / Math.LN10;
+    };
+    log.lin2log = function (num) {
+     return round(Math.pow(10, num) + base);
+    };
+   }
+  });
+ }
+ // ticks on round values for the custom logarithmic scales: Highcharts would place them
+ // on round logarithms, which read as -39 or -400 there
+ function chartsNiceLogTicks() {
+  var lg = this.logarithmic, min = this.min, max = this.max;
+  if (!lg || !isFinite(min) || !isFinite(max) || !(max > min)) return;
+  var lo = lg.lin2log(min), hi = lg.lin2log(max);
+  var gap = (max - min) / Math.max(2, Math.min(8, Math.floor(this.len / 40))) * 0.8;
+  var picked = [];
+  for (var k = 7; k >= -3; k--) {
+   [5, 2, 1].forEach(function (m) {
+    var step = m * Math.pow(10, k);
+    if ((hi - lo) / step > 300) return;
+    for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+     var p = lg.log2lin(parseFloat(v.toPrecision(12)));
+     if (isFinite(p) && picked.every(function (q) { return Math.abs(q - p) >= gap; })) picked.push(p);
+    }
+   });
+  }
+  picked.sort(function (a, b) { return a - b; });
+  return picked.length >= 2 ? picked : undefined;
+ }
  function chartsAxisUi(axis, su, cu) {
-  if (su.log) {
+  var down = (su.log === 'neg');
+  var base = (su.log && su.log !== 'sym' && typeof su.logb === 'number') ? su.logb : 0;
+  if (su.log === 'sym' || base || down) {
+   chartsSymLog();
    axis.type = 'logarithmic';
-   if (typeof axis.min === 'number' && axis.min <= 0) delete axis.min;
+   axis.custom = Highcharts.merge(axis.custom || {}, su.log === 'sym' ? {chartsSymLog: true} : {chartsLogBase: base, chartsLogDown: down});
+   if (!axis.tickPositioner && !axis.tickPositions) {
+    axis.tickPositioner = chartsNiceLogTicks;
+    // ticks lie inside the data: the axis must not shrink to them
+    axis.startOnTick = false;
+    axis.endOnTick = false;
+   }
+  } else if (su.log) {
+   axis.type = 'logarithmic';
+  }
+  // a bound on the wrong side of the base has no place on the scale
+  var outside = function (v) {
+   return down ? v >= base : v <= base;
+  };
+  if (su.log && su.log !== 'sym') {
+   if (typeof axis.min === 'number' && outside(axis.min)) delete axis.min;
+   if (typeof axis.max === 'number' && outside(axis.max)) delete axis.max;
   }
   if (su.opp) axis.opposite = (su.opp === 'right');
   if (su.atitle && !cu.noatitle) axis.title = Highcharts.merge(axis.title || {}, {text: su.atitle});
+  var log = (axis.type === 'logarithmic' && su.log !== 'sym');
   (su.lines || []).forEach(function (l) {
+   if (log && outside(l.value)) return;
    var c = l.color || '#888888';
    axis.plotLines = (axis.plotLines || []).concat([{
     value: l.value, color: c, width: 2, dashStyle: 'ShortDash', zIndex: 4,
@@ -501,8 +622,13 @@
   });
   (su.bands || []).forEach(function (b) {
    var c = b.color || '#888888';
+   var lo = Math.min(b.from, b.to), hi = Math.max(b.from, b.to);
+   if (log && (down ? lo >= base : hi <= base)) return;
+   // the part past the base is cut: the band ends at the edge of the axis
+   if (log && !down && lo <= base) lo = base + (hi - base) / 1e6;
+   if (log && down && hi >= base) hi = base - (base - lo) / 1e6;
    axis.plotBands = (axis.plotBands || []).concat([{
-    from: Math.min(b.from, b.to), to: Math.max(b.from, b.to), color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
+    from: lo, to: hi, color: Highcharts.color(c).setOpacity(0.15).get('rgba'),
     label: b.label ? {text: b.label, align: 'left', x: 4, style: {color: c}} : undefined
    }]);
   });
@@ -940,6 +1066,17 @@
      if (yAxes[i][k] && yAxes[i][k].style && type !== 'solidgauge') yAxes[i][k].style.color = color;
     });
    }
+   // line interpolation as in Grafana; step "after" holds a value until the next record
+   if (su.interp) {
+    var before = s.type || type;
+    var smoothOf = {line: 'spline', area: 'areaspline', arearange: 'areasplinerange'};
+    var linearOf = {spline: 'line', areaspline: 'area', areasplinerange: 'arearange'};
+    var turned = (su.interp === 'smooth') ? smoothOf[before] : linearOf[before];
+    if (turned) s.type = turned;
+    s.step = {stepBefore: 'right', stepAfter: 'left'}[su.interp] || false;
+    var areaStack = config.plotOptions && config.plotOptions.area && config.plotOptions.area.stacking;
+    if (turned && areaStack && turned.indexOf('area') === 0) s.stacking = areaStack;
+   }
    // only series drawn with a line: a heatmap or scatter would join all its points with it
    // (a width kept from an earlier type of the series)
    var lineTypes = ['line', 'spline', 'area', 'areaspline', 'arearange', 'areasplinerange'];
@@ -951,7 +1088,9 @@
    if (su.msz || su.msym) {
     s.marker = Highcharts.merge(s.marker || {}, su.msz ? {radius: su.msz} : {}, su.msym ? {symbol: su.msym} : {});
    }
-   if (su.dl) {
+   if (su.dl === 'off') {
+    s.dataLabels = Highcharts.merge(s.dataLabels || {}, {enabled: false});
+   } else if (su.dl) {
     s.dataLabels = Highcharts.merge(s.dataLabels || {}, {enabled: true});
     if (su.decimals !== '' && su.decimals !== undefined) s.dataLabels.format = '{y:.' + su.decimals + 'f}';
    }
@@ -1046,6 +1185,15 @@
    }
   });
   delete config.chartsBandThickness;
+  // with a shifted log base the threshold 0 of lines and areas would pull the axis to it
+  // (Highcharts compares it with the axis already in log units)
+  (config.series || []).forEach(function (s) {
+   var a = yAxes[(typeof s.yAxis === 'number') ? s.yAxis : 0];
+   if (a && a.custom && typeof a.custom.chartsLogBase === 'number') {
+    s.threshold = null;
+    s.softThreshold = false;
+   }
+  });
   var xAxes = Highcharts.isArray(config.xAxis) ? config.xAxis : (config.xAxis ? [config.xAxis] : []);
   yAxes.concat(xAxes).forEach(function (a) {
    if (cu.axisc) a.lineColor = cu.axisc;

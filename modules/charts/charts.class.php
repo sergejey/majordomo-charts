@@ -323,14 +323,19 @@ class charts extends module
     function seriesUiSchema()
     {
         return array(
-            'log' => array('bool'),
+            // '1' logarithmic above zero, 'neg' below zero (orders grow downwards), 'sym' both ways
+            'log' => array('option', array('1', 'neg', 'sym')),
+            // the logarithm counts from this value instead of zero
+            'logb' => array('num'),
             'opp' => array('option', array('left', 'right')),
             'atitle' => array('text', 60),
             'dash' => array('option', array('ShortDash', 'ShortDot', 'Dot', 'Dash', 'LongDash', 'DashDot')),
             'fop' => array('int0', 0, 100),
             'msz' => array('int', 1, 12),
             'msym' => array('option', array('circle', 'square', 'diamond', 'triangle', 'triangle-down')),
-            'dl' => array('bool'),
+            // '1' shows values on the chart, 'off' hides those a type shows by default
+            'dl' => array('option', array('1', 'off')),
+            'interp' => array('option', array('linear', 'smooth', 'stepBefore', 'stepAfter')),
             'hide' => array('bool'),
             'gap' => array('int', 1, 10080),
             'states' => array('mtext', 400),
@@ -349,9 +354,9 @@ class charts extends module
                 array('sp', 'number', 'CHARTS_SPACING', 'unit' => 'px'),
                 array('pal', 'select', 'CHARTS_PALETTE', 'empty' => 'CHARTS_BY_THEME', 'options' => array('calm' => 'CHARTS_PAL_CALM', 'bright' => 'CHARTS_PAL_BRIGHT', 'pastel' => 'CHARTS_PAL_PASTEL', 'blue' => 'CHARTS_PAL_BLUE', 'green' => 'CHARTS_PAL_GREEN', 'warm' => 'CHARTS_PAL_WARM', 'gray' => 'CHARTS_PAL_GRAY')),
                 array('noanim', 'check', 'CHARTS_NO_ANIMATION'),
-                array('refresh', 'number', 'CHARTS_REFRESH', 'unit' => 'CHARTS_SECONDS', 'hint' => 'CHARTS_REFRESH_HINT'),
+                array('refresh', 'number', 'CHARTS_REFRESH', 'unit' => 'CHARTS_SECONDS'),
                 array('zoom', 'select', 'CHARTS_ZOOM', 'mode' => 'history', 'empty' => 'CHARTS_ZOOM_X', 'options' => array('xy' => 'CHARTS_ZOOM_XY', 'none' => 'CHARTS_ZOOM_NONE')),
-                array('pbtn', 'check', 'CHARTS_PERIOD_BUTTONS', 'mode' => 'history', 'hint' => 'CHARTS_PERIOD_BUTTONS_HINT'),
+                array('pbtn', 'check', 'CHARTS_PERIOD_BUTTONS', 'mode' => 'history'),
                 array('cstack', 'select', 'CHARTS_COLUMN_STACK', 'mode' => 'history', 'empty' => 'CHARTS_STACK_OFF', 'options' => array('normal' => 'CHARTS_STACK_NORMAL', 'percent' => 'CHARTS_STACK_PERCENT')),
             )),
             array('title' => 'CHARTS_GROUP_LEGEND', 'fields' => array(
@@ -378,7 +383,7 @@ class charts extends module
             )),
             array('title' => 'CHARTS_GROUP_WIND', 'need' => 'windrose', 'mode' => 'history', 'fields' => array(
                 array('wsec', 'select', 'CHARTS_WIND_SECTORS', 'empty' => '16', 'options' => array('8' => '8')),
-                array('wlim', 'text', 'CHARTS_WIND_LIMITS', 'placeholder' => '1, 3, 5, 8, 11', 'hint' => 'CHARTS_WIND_LIMITS_HINT'),
+                array('wlim', 'text', 'CHARTS_WIND_LIMITS', 'placeholder' => '1, 3, 5, 8, 11'),
             )),
             array('title' => 'CHARTS_GROUP_STATES', 'need' => 'xrange', 'mode' => 'history', 'fields' => array(
                 array('xrh', 'number', 'CHARTS_ROW_HEIGHT', 'unit' => 'px'),
@@ -401,15 +406,17 @@ class charts extends module
         return array(
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
-            array('log', 'check', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy'),
+            array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'neg' => 'CHARTS_LOG_NEGATIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
+            array('logb', 'number', 'CHARTS_LOG_BASE', 'types' => $axis . ' xy', 'step' => 'any', 'placeholder' => '0'),
             array('dash', 'select', 'CHARTS_DASH', 'types' => $lines, 'empty' => 'CHARTS_DASH_SOLID', 'options' => array('ShortDash' => '- - - -', 'ShortDot' => '· · · ·', 'Dot' => '•  •  •', 'Dash' => '— — —', 'LongDash' => '—— ——', 'DashDot' => '— · — ·')),
             array('fop', 'number', 'CHARTS_FILL_OPACITY', 'types' => 'area area_stack arearange', 'unit' => '%'),
             array('msz', 'number', 'CHARTS_MARKER_SIZE', 'types' => $points, 'unit' => 'px'),
             array('msym', 'select', 'CHARTS_MARKER_SYMBOL', 'types' => $points, 'empty' => 'CHARTS_AUTO', 'options' => array('circle' => '●', 'square' => '■', 'diamond' => '◆', 'triangle' => '▲', 'triangle-down' => '▼')),
-            array('gap', 'number', 'CHARTS_GAP', 'types' => 'spline spline_min line step area area_stack column', 'unit' => 'CHARTS_SHORT_MINUTES', 'hint' => 'CHARTS_GAP_HINT'),
-            array('dl', 'check', 'CHARTS_DATA_LABELS', 'types' => 'spline spline_min line step column delta area area_stack bar'),
-            array('hide', 'check', 'CHARTS_HIDDEN', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange scatter xrange', 'hint' => 'CHARTS_HIDDEN_HINT'),
-            array('states', 'textarea', 'CHARTS_STATE_NAMES', 'types' => 'xrange', 'placeholder' => "0=Off\n1=On\n2=Alarm #ff0000", 'hint' => 'CHARTS_STATE_NAMES_HINT'),
+            array('gap', 'number', 'CHARTS_GAP', 'types' => 'spline spline_min line step area area_stack column', 'unit' => 'CHARTS_SHORT_MINUTES'),
+            array('interp', 'select', 'CHARTS_INTERP', 'types' => $lines, 'empty' => 'CHARTS_AUTO', 'options' => array('linear' => 'CHARTS_INTERP_LINEAR', 'smooth' => 'CHARTS_INTERP_SMOOTH', 'stepBefore' => 'CHARTS_INTERP_STEP_BEFORE', 'stepAfter' => 'CHARTS_INTERP_STEP_AFTER')),
+            array('dl', 'select', 'CHARTS_DATA_LABELS', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange gauge solidgauge bar', 'empty' => 'CHARTS_AUTO', 'options' => array('1' => 'SHOW', 'off' => 'HIDE')),
+            array('hide', 'check', 'CHARTS_HIDDEN', 'types' => 'spline spline_min line step column delta area area_stack arearange columnrange scatter xrange'),
+            array('states', 'textarea', 'CHARTS_STATE_NAMES', 'types' => 'xrange', 'placeholder' => 'CHARTS_STATE_NAMES_EXAMPLE'),
         );
     }
 
@@ -439,6 +446,43 @@ class charts extends module
             $res[] = array('HD' => $item[0], 'HT' => $item[1], 'TITLE' => htmlspecialchars($title, ENT_QUOTES, 'UTF-8'), 'ACTIVE' => ($minutes == $own) ? 1 : 0);
         }
         return $res;
+    }
+
+    // series types each option applies to, as the editor shows them (charts_edit_data.html and seriesUiFields)
+    function seriesUiTypes()
+    {
+        $value = 'spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge';
+        $axis = 'spline spline_min line step column delta area area_stack arearange columnrange scatter';
+        $types = array(
+            'color' => 'spline spline_min line step column delta area area_stack arearange columnrange heatmap xrange scatter xy solidgauge',
+            'width' => 'spline spline_min line step area area_stack arearange',
+            'markers' => 'spline line step area area_stack arearange',
+            'decimals' => $value . ' pie',
+            'min' => $value,
+            'max' => $value,
+            'zones' => $value,
+            'gradient' => 'area area_stack arearange solidgauge',
+            'lines' => $axis,
+            'bands' => $axis,
+        );
+        foreach ($this->seriesUiFields() as $field) {
+            $types[$field[0]] = $field['types'];
+        }
+        return $types;
+    }
+
+    // options kept from another type of the series stay stored but are not applied:
+    // a log scale set for a line would break state bars or a heatmap
+    function seriesUiForType($ui, $type)
+    {
+        if ((string)$type === '') return $ui;
+        $empty = $this->sanitizeSeriesUi(array());
+        foreach ($this->seriesUiTypes() as $k => $types) {
+            if (array_key_exists($k, $ui) && !in_array($type, explode(' ', $types), true)) {
+                $ui[$k] = $empty[$k];
+            }
+        }
+        return $ui;
     }
 
     function uiLang($key)
@@ -471,13 +515,14 @@ class charts extends module
             return '<div class="charts-ui-color"><label class="form-control charts-ui-check" title="' . $esc($this->uiLang('CHARTS_CUSTOM')) . '"><input type="checkbox" name="' . $esc($check) . '" value="1"' . ($on ? ' checked' : '') . '></label>' .
                 '<input type="color" class="form-control"' . $attr . ' value="' . $esc($color) . '" onInput="this.form.elements[\'' . $esc($check) . '\'].checked=true;"></div>';
         }
-        $placeholder = isset($field['placeholder']) ? ' placeholder="' . $esc($field['placeholder']) . '"' : ' placeholder="' . $esc($this->uiLang('DEFAULT')) . '"';
+        $placeholder = isset($field['placeholder']) ? ' placeholder="' . $esc($this->uiLang($field['placeholder'])) . '"' : ' placeholder="' . $esc($this->uiLang('DEFAULT')) . '"';
         if ($kind == 'textarea') {
             return '<textarea class="form-control" rows="3"' . $attr . $placeholder . '>' . $esc($value) . '</textarea>';
         }
         if ($kind == 'number') {
             if ($value === 0) $value = '';
-            $html = '<input type="number" class="form-control"' . $attr . ' value="' . $esc($value) . '"' . $placeholder . '>';
+            $step = isset($field['step']) ? ' step="' . $esc($field['step']) . '"' : '';
+            $html = '<input type="number" class="form-control"' . $attr . $step . ' value="' . $esc($value) . '"' . $placeholder . '>';
             if (isset($field['unit'])) {
                 $unit = $this->uiLang($field['unit']);
                 if (strpos($unit, '|') !== false) {
@@ -505,7 +550,6 @@ class charts extends module
                     'LABEL' => htmlspecialchars($this->uiLang($field[2]), ENT_QUOTES, 'UTF-8'),
                     'CHECK' => ($field[1] == 'check') ? 1 : 0,
                     'MODE' => isset($field['mode']) ? $field['mode'] : '',
-                    'HINT' => isset($field['hint']) ? htmlspecialchars($this->uiLang($field['hint']), ENT_QUOTES, 'UTF-8') : '',
                     'CONTROL' => $this->uiControl($field, isset($ui[$field[0]]) ? $ui[$field[0]] : '', 'ui_' . $field[0], 'data-cui="' . $field[0] . '"'),
                 );
             }
@@ -528,7 +572,6 @@ class charts extends module
                 'CHECK' => ($field[1] == 'check') ? 1 : 0,
                 'WIDE' => ($field[1] == 'textarea') ? 1 : 0,
                 'TYPES' => $field['types'],
-                'HINT' => isset($field['hint']) ? htmlspecialchars($this->uiLang($field['hint']), ENT_QUOTES, 'UTF-8') : '',
                 'CONTROL' => $this->uiControl($field, isset($ui[$field[0]]) ? $ui[$field[0]] : '', 'ui_' . $field[0] . $pid, 'data-sui="' . $field[0] . '"'),
             );
         }
@@ -613,6 +656,8 @@ class charts extends module
                 if ($v === '' || !is_numeric($v)) return 0;
                 $n = (int)$v;
                 return ($n >= $spec[1] && $n <= $spec[2]) ? $n : 0;
+            case 'num':
+                return $this->uiNumber($v);
             case 'int0':
                 // zero is a real value here, so the default is the empty string
                 $v = trim((string)$v);
@@ -1216,7 +1261,7 @@ class charts extends module
             foreach ($properties as $i => $prop) {
                 list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
                 $properties[$i]['SETTINGS'] = $raw;
-                $properties[$i]['UI'] = $this->uiJson($series_ui);
+                $properties[$i]['UI'] = $this->uiJson($this->seriesUiForType($series_ui, isset($prop['TYPE']) ? $prop['TYPE'] : ''));
                 if (is_array($preview)) {
                     $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
                 }
