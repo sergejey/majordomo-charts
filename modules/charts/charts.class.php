@@ -133,8 +133,17 @@ class charts extends module
             $out['SET_DATASOURCE'] = 1;
         }
 
+        if ($this->view_mode == 'update_settings') {
+            $this->getConfig();
+            $this->config['IMAGE_LOCAL_ONLY'] = gr('image_local_only') ? 1 : 0;
+            $this->saveConfig();
+            $this->redirect("?data_source=charts");
+        }
+
         if ($this->data_source == 'charts' || $this->data_source == '') {
             if ($this->view_mode == '' || $this->view_mode == 'search_charts') {
+                $this->getConfig();
+                $out['IMAGE_LOCAL_ONLY'] = !empty($this->config['IMAGE_LOCAL_ONLY']) ? 1 : 0;
                 $this->search_charts($out);
             }
             if ($this->view_mode == 'edit_charts') {
@@ -2210,15 +2219,29 @@ class charts extends module
         $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
         $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
 
-        // drawn here with GD, without internet; the export server is left for a PHP without GD or fonts
+        // drawn here with GD; by default the export server is asked first and this picture is the fallback,
+        // the module setting "local only" never sends anything out
+        $this->getConfig();
+        $localOnly = !empty($this->config['IMAGE_LOCAL_ONLY']);
+        if (!$localOnly) {
+            $png = $this->imageFromServer(json_decode(json_encode($chart_config)));
+            if ($png !== false) {
+                return $png;
+            }
+        }
         include_once(dirname(__FILE__) . '/charts_image.class.php');
         $image = new chartsImage($chart_config, $chart_width, $chart_height, (array)$this->imageLang());
         $png = $image->render();
         if ($png) {
             return $png;
         }
-        DebMes('Chart ' . $chart['ID'] . ' picture: ' . $image->error . ', trying export.highcharts.com', 'charts');
+        DebMes('Chart ' . $chart['ID'] . ' picture: ' . $image->error, 'charts');
+        return false;
+    }
 
+    // PNG from export.highcharts.com, or false (no internet, blocked, no answer)
+    function imageFromServer($chart_config)
+    {
         // theme and language the page used, saved together with the chart (see saveConfig)
         $global = isset($chart_config->chartsGlobal) && is_object($chart_config->chartsGlobal) ? $chart_config->chartsGlobal : new stdClass();
         unset($chart_config->chartsGlobal);
@@ -2250,7 +2273,13 @@ class charts extends module
             $useragents=array("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0","Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1","Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1","Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-Read-Aloud; +https://support.google.com/webmasters/answer/1061943)");
             $useragent=$useragents[rand(0,count($useragents)-1)];
         }
+        if (!function_exists('curl_init')) {
+            return false;
+        }
         $ch = curl_init('https://export.highcharts.com/');
+        // a blocked or unreachable server must not hold the picture for long: the local one follows
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
         curl_setopt($ch, CURLOPT_USERAGENT, $useragent);
         curl_setopt($ch, CURLOPT_REFERER, 'https://www.google.com');
         curl_setopt($ch, CURLOPT_POST, true);
@@ -2258,7 +2287,10 @@ class charts extends module
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
         $result = curl_exec($ch);
-        curl_close($ch);
+        // curl_close() does nothing since PHP 8 and is deprecated in 8.5
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($ch);
+        }
 
         if (!is_string($result) || $result === '' || !@getimagesizefromstring($result)) {
             return false;
