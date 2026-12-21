@@ -9,7 +9,19 @@
 <p>
 <a href="?view_mode=edit_charts&data_source=<#DATA_SOURCE#>" class="btn btn-default"> <#LANG_ADD#></a>
 <a href="#chartsImport" class="btn btn-default" data-toggle="collapse"><i class="glyphicon glyphicon-import"></i> <#LANG_IMPORT#></a>
+<a href="#chartsSettings" class="btn btn-default" data-toggle="collapse"><i class="glyphicon glyphicon-cog"></i> <#LANG_SETTINGS#></a>
 </p>
+<div class="collapse" id="chartsSettings">
+ <form action="?" method="post" class="well well-sm">
+  <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0 0 10px">
+   <input type="checkbox" name="image_local_only" value="1" style="margin:0;flex:none"[#if IMAGE_LOCAL_ONLY="1"#] checked[#endif#]>
+   <span><#LANG_CHARTS_IMAGE_LOCAL_ONLY#></span>
+  </label>
+  <button type="submit" class="btn btn-primary"><#LANG_SUBMIT#></button>
+  <input type="hidden" name="data_source" value="charts">
+  <input type="hidden" name="view_mode" value="update_settings">
+ </form>
+</div>
 <div class="collapse" id="chartsImport">
  <form action="?" method="post" enctype="multipart/form-data" class="well well-sm">
   <p><#LANG_CHARTS_IMPORT_NOTE#></p>

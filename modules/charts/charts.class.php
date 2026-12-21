@@ -133,8 +133,17 @@ class charts extends module
             $out['SET_DATASOURCE'] = 1;
         }
 
+        if ($this->view_mode == 'update_settings') {
+            $this->getConfig();
+            $this->config['IMAGE_LOCAL_ONLY'] = gr('image_local_only') ? 1 : 0;
+            $this->saveConfig();
+            $this->redirect("?data_source=charts");
+        }
+
         if ($this->data_source == 'charts' || $this->data_source == '') {
             if ($this->view_mode == '' || $this->view_mode == 'search_charts') {
+                $this->getConfig();
+                $out['IMAGE_LOCAL_ONLY'] = !empty($this->config['IMAGE_LOCAL_ONLY']) ? 1 : 0;
                 $this->search_charts($out);
             }
             if ($this->view_mode == 'edit_charts') {
@@ -287,6 +296,8 @@ class charts extends module
             'tal' => array('option', array('left', 'right')),
             'sp' => array('int', 1, 40),
             'noanim' => array('bool'),
+            // the background of the theme instead of a transparent chart
+            'tbg' => array('bool'),
             'pal' => array('option', array('calm', 'bright', 'pastel', 'blue', 'green', 'warm', 'gray')),
             'zoom' => array('option', array('xy', 'none')),
             'refresh' => array('int', 1, 86400),
@@ -353,6 +364,7 @@ class charts extends module
                 array('tal', 'select', 'CHARTS_TITLE_ALIGN', 'empty' => 'CHARTS_ALIGN_CENTER', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
                 array('sp', 'number', 'CHARTS_SPACING', 'unit' => 'px'),
                 array('pal', 'select', 'CHARTS_PALETTE', 'empty' => 'CHARTS_BY_THEME', 'options' => array('calm' => 'CHARTS_PAL_CALM', 'bright' => 'CHARTS_PAL_BRIGHT', 'pastel' => 'CHARTS_PAL_PASTEL', 'blue' => 'CHARTS_PAL_BLUE', 'green' => 'CHARTS_PAL_GREEN', 'warm' => 'CHARTS_PAL_WARM', 'gray' => 'CHARTS_PAL_GRAY')),
+                array('tbg', 'check', 'CHARTS_THEME_BG'),
                 array('noanim', 'check', 'CHARTS_NO_ANIMATION'),
                 array('refresh', 'number', 'CHARTS_REFRESH', 'unit' => 'CHARTS_SECONDS'),
                 array('zoom', 'select', 'CHARTS_ZOOM', 'mode' => 'history', 'empty' => 'CHARTS_ZOOM_X', 'options' => array('xy' => 'CHARTS_ZOOM_XY', 'none' => 'CHARTS_ZOOM_NONE')),
@@ -2116,6 +2128,20 @@ class charts extends module
     function imageSeriesData($chart, $properties, $chart_config)
     {
         $first = isset($properties[0]['TYPE']) ? $properties[0]['TYPE'] : '';
+        // pie and bars of current values: one series, a point per property (as requestMultiData)
+        if (!$chart['HISTORY_DEPTH'] && in_array($first, array('pie', 'bar'), true) && isset($chart_config->series[0]) && is_object($chart_config->series[0])) {
+            $data = json_decode(getURL(BASE_URL . '/ajax/charts.html?id=' . $chart['ID'] . '&multi_data=1', 0));
+            if (is_object($data) && isset($data->RESULT) && $data->RESULT == 'OK' && is_array($data->HISTORY) && count($data->HISTORY)) {
+                $points = $data->HISTORY;
+                if ($first == 'bar') {
+                    foreach ($points as $k => $p) {
+                        $points[$k] = (object)array('name' => isset($p->title) ? $p->title : '', 'y' => isset($p->y) ? $p->y : null, 'unit' => isset($p->unit) ? $p->unit : '');
+                    }
+                }
+                $chart_config->series[0]->data = $points;
+            }
+            return $chart_config;
+        }
         $chart['SPECIAL'] = ($chart['HISTORY_DEPTH'] > 0 && in_array($first, array('heatmap', 'xrange', 'windrose', 'xy'), true)) ? $first : '';
         $layout = $properties;
         foreach ($layout as $i => $prop) {
@@ -2160,91 +2186,138 @@ class charts extends module
 
     function getImage($chart_id, $chart_height = 300, $chart_width = 800, $path = false)
     {
+        $result = $this->getImageData($chart_id, $chart_height, $chart_width);
+        if ($result === false) {
+            return false;
+        }
+        $file_name = date('Y-m-d_H-i-s') . '_chart_id' . (int)$chart_id . '.png';
+        if ($path === false) {
+            $file_link = 'cms/cached/' . $file_name;
+            $path = ROOT . $file_link;
+        } else {
+            $file_link = str_replace(ROOT, '', $path);
+        }
+        SaveFile($path, $result);
+        // a link from the site root, as before
+        return '/' . $file_link;
+    }
+
+    // PNG of a saved chart as a string (false on failure), drawn by the Highcharts export server
+    function getImageData($chart_id, $chart_height = 300, $chart_width = 800)
+    {
         $chart = SQLSelectOne("SELECT * FROM charts WHERE ID='" . (int)$chart_id . "'");
+        if (empty($chart['ID'])) {
+            return false;
+        }
+        $chart_config = json_decode($chart['HIGHCHARTS_CONFIG']);
+        if (!is_object($chart_config)) {
+            return false;
+        }
+        $chart_config->chart = isset($chart_config->chart) && is_object($chart_config->chart) ? $chart_config->chart : new stdClass();
+        $chart_config->chart->height = (int)$chart_height;
+        $chart_config->chart->width = (int)$chart_width;
+        // no export menu on a picture
+        $chart_config->exporting = (object)array('enabled' => false);
 
-        if ($chart['ID']) {
+        $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
+        $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
 
-            $chart_theme = $chart['THEME'];
-            $chart_config = json_decode($chart['HIGHCHARTS_CONFIG']);
-
-            if ($chart_config != false && $chart_config != '') {
-
-                // Размеры
-                $chart_config->chart->height = $chart_height;
-                $chart_config->chart->width = $chart_width;
-
-                // Исторические данные
-                $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
-                $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
-
-                // Готовый к отправке конфиг графика
-                $chart_config = json_encode($chart_config);
-
-                // Тема/стиль оформления
-                $resources['files'] = "http://code.highcharts.com/themes/{$chart_theme}.js";
-
-                // Русская локализация
-                $options = '{
-                        "lang":{"loading":"Загрузка...",
-                        "months":["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"],
-                        "shortMonths":["Янв","Фев","Март","Апр","Май","Июнь","Июль","Авг","Сент","Окт","Нояб","Дек"],
-                        "weekdays":["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"],
-                        "shortWeekdays":["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
-                        "exportButtonTitle":"Экспорт","printButtonTitle":"Печать","rangeSelectorFrom":"С","rangeSelectorTo":"По","rangeSelectorZoom":"Период",
-                        "downloadPNG":"Скачать PNG","downloadJPEG":"Скачать JPEG","downloadPDF":"Скачать PDF","downloadSVG":"Скачать SVG",
-                        "printChart":"Напечатать график","resetZoom":"Сбросить зум","resetZoomTitle":"Сбросить зум",
-                        "thousandsSep":" ","decimalPoint":"."}}';
-
-                // Сервис API Highcharts
-                $url = 'https://export.highcharts.com/';
-
-                $ch = curl_init($url);
-
-                $data = array('options' => $chart_config,
-                    'filename' => 'chart',
-                    'type' => 'image/png',
-                    'globalOptions' => $options,
-                    //'resources' => json_encode($resources),
-                    'async' => false
-                );
-                if (isset($_SERVER['HTTP_USER_AGENT'])) {
-                    $useragent=$_SERVER['HTTP_USER_AGENT'];
-                } else {
-                    $useragents=array("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0","Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1","Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1","Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-Read-Aloud; +https://support.google.com/webmasters/answer/1061943)");
-                    $useragent=$useragents[rand(0,count($useragents)-1)];
-                }
-                curl_setopt($ch, CURLOPT_USERAGENT, $useragent);
-                curl_setopt($ch, CURLOPT_REFERER, 'https://www.google.com');
-                curl_setopt($ch, CURLOPT_POST, true);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
-
-                // Отправляем POST-запрос на сервер экспорта Highcharts
-                $result = curl_exec($ch);
-
-                curl_close($ch);
-
-                // Если получили результат, то сохраняем в файл.
-                if (getimagesizefromstring($result) && strlen($result) > 0) {
-
-                    $file_name = date('Y-m-d_H-i-s') . '_chart_id' . $chart_id . '.png';
-
-                    if ($path === false) {
-                        $file_link = 'cms/cached/' . $file_name;
-                        $path = ROOT . $file_link;
-                    } else {
-                        $file_link = str_replace(ROOT, '', $path);
-                    }
-
-                    SaveFile($path, $result);
-
-                    // Возвращаем относительную ссылку на файл
-                    return '/' . $file_link;
-                }
+        // drawn here with GD; by default the export server is asked first and this picture is the fallback,
+        // the module setting "local only" never sends anything out
+        $this->getConfig();
+        $localOnly = !empty($this->config['IMAGE_LOCAL_ONLY']);
+        if (!$localOnly) {
+            $png = $this->imageFromServer(json_decode(json_encode($chart_config)));
+            if ($png !== false) {
+                return $png;
             }
         }
+        include_once(dirname(__FILE__) . '/charts_image.class.php');
+        $image = new chartsImage($chart_config, $chart_width, $chart_height, (array)$this->imageLang());
+        $png = $image->render();
+        if ($png) {
+            return $png;
+        }
+        DebMes('Chart ' . $chart['ID'] . ' picture: ' . $image->error, 'charts');
         return false;
+    }
+
+    // PNG from export.highcharts.com, or false (no internet, blocked, no answer)
+    function imageFromServer($chart_config)
+    {
+        // theme and language the page used, saved together with the chart (see saveConfig)
+        $global = isset($chart_config->chartsGlobal) && is_object($chart_config->chartsGlobal) ? $chart_config->chartsGlobal : new stdClass();
+        unset($chart_config->chartsGlobal);
+        $options = (isset($global->theme) && is_object($global->theme)) ? $global->theme : new stdClass();
+        $options->lang = (isset($global->lang) && is_object($global->lang)) ? $global->lang : $this->imageLang();
+        // the export server runs a newer Highcharts whose default times are 12-hour: keep the page formats
+        $formats = (object)array('millisecond' => '%H:%M:%S.%L', 'second' => '%H:%M:%S', 'minute' => '%H:%M', 'hour' => '%H:%M');
+        foreach (array('xAxis', 'tooltip') as $k) {
+            if (!isset($options->$k) || !is_object($options->$k)) $options->$k = new stdClass();
+            $own = isset($options->$k->dateTimeLabelFormats) && is_object($options->$k->dateTimeLabelFormats) ? $options->$k->dateTimeLabelFormats : new stdClass();
+            $options->$k->dateTimeLabelFormats = (object)array_merge((array)$formats, (array)$own);
+        }
+        // a transparent chart (no theme) would come out black in PNG
+        $bg = isset($chart_config->chart->backgroundColor) ? $chart_config->chart->backgroundColor : (isset($options->chart->backgroundColor) ? $options->chart->backgroundColor : null);
+        if ($bg === null || $bg === '' || $bg === 'transparent' || $bg === 'none') {
+            $chart_config->chart->backgroundColor = '#ffffff';
+        }
+
+        $data = array(
+            'options' => json_encode($chart_config),
+            'filename' => 'chart',
+            'type' => 'image/png',
+            'globalOptions' => json_encode($options),
+            'async' => false
+        );
+        if (isset($_SERVER['HTTP_USER_AGENT'])) {
+            $useragent=$_SERVER['HTTP_USER_AGENT'];
+        } else {
+            $useragents=array("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0","Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1","Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1","Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-Read-Aloud; +https://support.google.com/webmasters/answer/1061943)");
+            $useragent=$useragents[rand(0,count($useragents)-1)];
+        }
+        if (!function_exists('curl_init')) {
+            return false;
+        }
+        $ch = curl_init('https://export.highcharts.com/');
+        // a blocked or unreachable server must not hold the picture for long: the local one follows
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+        curl_setopt($ch, CURLOPT_USERAGENT, $useragent);
+        curl_setopt($ch, CURLOPT_REFERER, 'https://www.google.com');
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
+        $result = curl_exec($ch);
+        // curl_close() does nothing since PHP 8 and is deprecated in 8.5
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($ch);
+        }
+
+        if (!is_string($result) || $result === '' || !@getimagesizefromstring($result)) {
+            return false;
+        }
+        return $result;
+    }
+
+    // date names for pictures of charts saved before the page kept them, from the language files
+    function imageLang()
+    {
+        if (defined('SETTINGS_SITE_LANGUAGE') && file_exists(ROOT . 'languages/charts_' . SETTINGS_SITE_LANGUAGE . '.php')) {
+            include_once(ROOT . 'languages/charts_' . SETTINGS_SITE_LANGUAGE . '.php');
+        }
+        if (file_exists(ROOT . 'languages/charts_default.php')) {
+            include_once(ROOT . 'languages/charts_default.php');
+        }
+        $lang = array();
+        foreach (array('months' => 'CHARTS_MONTH_NAMES', 'shortMonths' => 'CHARTS_SHORT_MONTHS', 'weekdays' => 'CHARTS_WEEKDAYS', 'shortWeekdays' => 'CHARTS_SHORT_WEEKDAYS') as $k => $c) {
+            if (defined('LANG_' . $c)) $lang[$k] = explode(',', constant('LANG_' . $c));
+        }
+        foreach (array('decimalPoint' => 'CHARTS_DECIMAL_POINT', 'thousandsSep' => 'CHARTS_THOUSANDS_SEP') as $k => $c) {
+            if (defined('LANG_' . $c)) $lang[$k] = constant('LANG_' . $c);
+        }
+        return (object)$lang;
     }
 
 //add directman66
