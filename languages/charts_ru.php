@@ -119,6 +119,7 @@ $dictionary = array(
 	'CHARTS_PAL_WARM' => 'Тёплая (жёлтый–красный)',
 	'CHARTS_PAL_GRAY' => 'Оттенки серого',
 	'CHARTS_NO_ANIMATION' => 'Без анимации',
+	'CHARTS_THEME_BG' => 'Фон темы вместо прозрачного',
 	'CHARTS_REFRESH' => 'Обновление данных',
 	'CHARTS_SECONDS' => 'сек',
 	'CHARTS_ZOOM' => 'Масштабирование мышью',

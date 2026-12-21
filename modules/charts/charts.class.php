@@ -296,6 +296,8 @@ class charts extends module
             'tal' => array('option', array('left', 'right')),
             'sp' => array('int', 1, 40),
             'noanim' => array('bool'),
+            // the background of the theme instead of a transparent chart
+            'tbg' => array('bool'),
             'pal' => array('option', array('calm', 'bright', 'pastel', 'blue', 'green', 'warm', 'gray')),
             'zoom' => array('option', array('xy', 'none')),
             'refresh' => array('int', 1, 86400),
@@ -362,6 +364,7 @@ class charts extends module
                 array('tal', 'select', 'CHARTS_TITLE_ALIGN', 'empty' => 'CHARTS_ALIGN_CENTER', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
                 array('sp', 'number', 'CHARTS_SPACING', 'unit' => 'px'),
                 array('pal', 'select', 'CHARTS_PALETTE', 'empty' => 'CHARTS_BY_THEME', 'options' => array('calm' => 'CHARTS_PAL_CALM', 'bright' => 'CHARTS_PAL_BRIGHT', 'pastel' => 'CHARTS_PAL_PASTEL', 'blue' => 'CHARTS_PAL_BLUE', 'green' => 'CHARTS_PAL_GREEN', 'warm' => 'CHARTS_PAL_WARM', 'gray' => 'CHARTS_PAL_GRAY')),
+                array('tbg', 'check', 'CHARTS_THEME_BG'),
                 array('noanim', 'check', 'CHARTS_NO_ANIMATION'),
                 array('refresh', 'number', 'CHARTS_REFRESH', 'unit' => 'CHARTS_SECONDS'),
                 array('zoom', 'select', 'CHARTS_ZOOM', 'mode' => 'history', 'empty' => 'CHARTS_ZOOM_X', 'options' => array('xy' => 'CHARTS_ZOOM_XY', 'none' => 'CHARTS_ZOOM_NONE')),

@@ -119,6 +119,7 @@ $dictionary = array(
 	'CHARTS_PAL_WARM' => 'Warm (yellow–red)',
 	'CHARTS_PAL_GRAY' => 'Shades of grey',
 	'CHARTS_NO_ANIMATION' => 'No animation',
+	'CHARTS_THEME_BG' => 'Theme background instead of transparent',
 	'CHARTS_REFRESH' => 'Data refresh',
 	'CHARTS_SECONDS' => 's',
 	'CHARTS_ZOOM' => 'Zoom with the mouse',

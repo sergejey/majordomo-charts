@@ -120,6 +120,7 @@ $dictionary = array(
 	'CHARTS_PAL_WARM' => 'Тепла (жовтий–червоний)',
 	'CHARTS_PAL_GRAY' => 'Відтінки сірого',
 	'CHARTS_NO_ANIMATION' => 'Без анімації',
+	'CHARTS_THEME_BG' => 'Фон теми замість прозорого',
 	'CHARTS_REFRESH' => 'Оновлення даних',
 	'CHARTS_SECONDS' => 'с',
 	'CHARTS_ZOOM' => 'Масштабування мишею',

@@ -1317,7 +1317,7 @@
         line-height: 32px;
         cursor: pointer;
     }
-    /* charts blend into the page (scene wallpaper) unless a widget background is set */
+    /* charts blend into the page (scene wallpaper) unless the theme or a widget background is chosen */
     .charts-transparent .highcharts-background {
         fill: rgba(0, 0, 0, 0);
     }
@@ -1460,8 +1460,9 @@ return false;
 $(function () {
     var config[#UNIQ_ID#] = {};
     var chartUi[#UNIQ_ID#] = [#CHART_UI#];
-    // the chart shows the page (scene wallpaper) through, as before; a widget background chosen in the editor covers it
-    if (chartUi[#UNIQ_ID#].bg) $('#container_[#UNIQ_ID#]').removeClass('charts-transparent');
+    // the chart shows the page (scene wallpaper) through, as before; the theme background or a widget background
+    // chosen in the editor covers it
+    if (chartUi[#UNIQ_ID#].bg || chartUi[#UNIQ_ID#].tbg) $('#container_[#UNIQ_ID#]').removeClass('charts-transparent');
     var seriesUi[#UNIQ_ID#] = [[#begin PROPERTIES#][#UI#][#if LAST!="1"#],[#endif#][#end PROPERTIES#]];
     window.chartsDialMode = chartUi[#UNIQ_ID#].dial || '';
 
