@@ -1348,7 +1348,12 @@
 <script type="text/javascript">
     function saveConfig(json_config, chart_id) {
         var url='<#ROOTHTML#>ajax/charts.html?op=saveJSON';
-        var request = {id: chart_id, config: json_config};
+        // theme and date names go along: the export server draws the picture without the page
+        var lang = Highcharts.getOptions().lang, keep = {};
+        ['months', 'shortMonths', 'weekdays', 'shortWeekdays', 'decimalPoint', 'thousandsSep'].forEach(function (k) {
+            keep[k] = lang[k];
+        });
+        var request = {id: chart_id, config: $.extend({}, json_config, {chartsGlobal: {theme: Highcharts.theme || null, lang: keep}})};
         $.ajax({
             url: url,
             data: JSON.stringify(request),
