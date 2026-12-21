@@ -2116,6 +2116,20 @@ class charts extends module
     function imageSeriesData($chart, $properties, $chart_config)
     {
         $first = isset($properties[0]['TYPE']) ? $properties[0]['TYPE'] : '';
+        // pie and bars of current values: one series, a point per property (as requestMultiData)
+        if (!$chart['HISTORY_DEPTH'] && in_array($first, array('pie', 'bar'), true) && isset($chart_config->series[0]) && is_object($chart_config->series[0])) {
+            $data = json_decode(getURL(BASE_URL . '/ajax/charts.html?id=' . $chart['ID'] . '&multi_data=1', 0));
+            if (is_object($data) && isset($data->RESULT) && $data->RESULT == 'OK' && is_array($data->HISTORY) && count($data->HISTORY)) {
+                $points = $data->HISTORY;
+                if ($first == 'bar') {
+                    foreach ($points as $k => $p) {
+                        $points[$k] = (object)array('name' => isset($p->title) ? $p->title : '', 'y' => isset($p->y) ? $p->y : null, 'unit' => isset($p->unit) ? $p->unit : '');
+                    }
+                }
+                $chart_config->series[0]->data = $points;
+            }
+            return $chart_config;
+        }
         $chart['SPECIAL'] = ($chart['HISTORY_DEPTH'] > 0 && in_array($first, array('heatmap', 'xrange', 'windrose', 'xy'), true)) ? $first : '';
         $layout = $properties;
         foreach ($layout as $i => $prop) {
@@ -2195,6 +2209,15 @@ class charts extends module
 
         $properties = SQLSelect("SELECT * FROM charts_data WHERE CHART_ID='" . $chart['ID'] . "' ORDER BY PRIORITY DESC, ID");
         $chart_config = $this->imageSeriesData($chart, $properties, $chart_config);
+
+        // drawn here with GD, without internet; the export server is left for a PHP without GD or fonts
+        include_once(dirname(__FILE__) . '/charts_image.class.php');
+        $image = new chartsImage($chart_config, $chart_width, $chart_height, (array)$this->imageLang());
+        $png = $image->render();
+        if ($png) {
+            return $png;
+        }
+        DebMes('Chart ' . $chart['ID'] . ' picture: ' . $image->error . ', trying export.highcharts.com', 'charts');
 
         // theme and language the page used, saved together with the chart (see saveConfig)
         $global = isset($chart_config->chartsGlobal) && is_object($chart_config->chartsGlobal) ? $chart_config->chartsGlobal : new stdClass();
