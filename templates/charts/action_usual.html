@@ -1326,9 +1326,11 @@
 <script type="text/javascript">
     function syncExtremes(e) {
         var thisChart = this.chart;
-        if (e.trigger !== 'syncExtremes') { // Prevent feedback loop
+        // zoom is shared only by the charts of one block (several properties at once), not by other charts of the scene
+        var box = $(thisChart.renderTo).closest('.charts-container')[0];
+        if (box && e.trigger !== 'syncExtremes') { // Prevent feedback loop
             Highcharts.each(Highcharts.charts, function (chart) {
-                if (chart !== thisChart) {
+                if (chart && chart !== thisChart && box.contains(chart.renderTo) && chart.xAxis[0]) {
                     if (chart.xAxis[0].setExtremes) { // It is null while updating
                         chart.xAxis[0].setExtremes(
                             e.min,
@@ -1394,7 +1396,7 @@
 <p><a href="?">&lt;&lt;&lt; <#LANG_BACK#></a></p>
 [#endif#]
 
-<div id="chartsContainer">[#begin CHARTS#]
+<div id="chartsContainer" class="charts-container" data-charts-block="[#UNIQ_ID#]">[#begin CHARTS#]
 <div id="chart_[#UNIQ_ID#]">
 [#if "<#ENABLE_FULLSCREEN#>"=="1"#]
 <div style="padding-top:5px;padding-left:30px;position:absolute;z-index:1000">
@@ -1535,7 +1537,7 @@ $(function () {
 [#if MULTIPLE_CHARTS="1"#]
 <script type="text/javascript">
     ['mousemove', 'touchmove', 'touchstart'].forEach(function (eventType) {
-        document.getElementById('chartsContainer').addEventListener(
+        document.querySelector('.charts-container[data-charts-block="[#UNIQ_ID#]"]').addEventListener(
             eventType,
             function (e) {
                 var chart,
@@ -1545,6 +1547,8 @@ $(function () {
 
                 for (i = 0; i < Highcharts.charts.length; i = i + 1) {
                     chart = Highcharts.charts[i];
+                    // only the charts of this block follow the pointer
+                    if (!chart || !this.contains(chart.renderTo) || !chart.series[0]) continue;
                     // Find coordinates within the chart
                     event = chart.pointer.normalize(e);
                     // Get the hovered point
