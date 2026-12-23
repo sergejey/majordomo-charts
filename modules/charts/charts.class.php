@@ -350,6 +350,12 @@ class charts extends module
             'hide' => array('bool'),
             'gap' => array('int', 1, 10080),
             'states' => array('mtext', 400),
+            // input filters, applied to every value read from the history in this order:
+            // sign change, factor, offset, absolute value
+            'finv' => array('bool'),
+            'fmul' => array('num'),
+            'fadd' => array('num'),
+            'fabs' => array('bool'),
         );
     }
 
@@ -415,7 +421,12 @@ class charts extends module
         $axis = 'spline spline_min line step column delta area area_stack arearange columnrange scatter';
         $lines = 'spline spline_min line step area area_stack arearange';
         $points = 'spline line step area area_stack arearange scatter xy';
+        $values = 'spline spline_min line step column delta area area_stack arearange columnrange heatmap scatter xy gauge solidgauge pie bar';
         return array(
+            array('finv', 'check', 'CHARTS_FILTER_INVERT', 'types' => $values),
+            array('fmul', 'number', 'CHARTS_FILTER_FACTOR', 'types' => $values, 'step' => 'any', 'placeholder' => '1'),
+            array('fadd', 'number', 'CHARTS_FILTER_OFFSET', 'types' => $values, 'step' => 'any', 'placeholder' => '0'),
+            array('fabs', 'check', 'CHARTS_FILTER_ABS', 'types' => $values),
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
             array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'neg' => 'CHARTS_LOG_NEGATIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
@@ -1045,6 +1056,8 @@ class charts extends module
                     for ($i = 0; $i < $total; $i++) {
                         $rec = array();
                         $value = getGlobal($chart_data[$i]['LINKED_OBJECT'] . '.' . $chart_data[$i]['LINKED_PROPERTY']);
+                        $flt = $this->seriesFilters($chart_data[$i]);
+                        if ($flt['on']) $value = $this->filterValue($this->historyNumber($value), $flt);
                         $rec['y'] = (float)$value;
                         $rec['name'] = $chart_data[$i]['TITLE'] . ' (' . $value . ' ' . $chart_data[$i]['UNIT'] . ')';
                         $rec['title'] = $chart_data[$i]['TITLE'];
@@ -1055,6 +1068,11 @@ class charts extends module
                     exit;
                 } else {
                     $chart_data = SQLSelectOne("SELECT * FROM charts_data WHERE ID='" . (int)$prop_id . "' AND CHART_ID='" . (int)$chart['ID'] . "'");
+                    // preview: input filters not saved yet
+                    $p_flt = gr('p_flt') ? json_decode(gr('p_flt'), true) : null;
+                    if (is_array($p_flt) && isset($chart_data['ID'])) {
+                        $chart_data['FLT'] = $p_flt;
+                    }
                     // preview: stacking follows the unsaved series type
                     if (gr('p_stack') !== '' && isset($chart_data['TYPE'])) {
                         if (gr('p_stack')) {
@@ -1085,7 +1103,7 @@ class charts extends module
                         if ($real_depth == 0) {
                             $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
                             $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
-                            $history[] = array((float)str_replace(',', '.', $val));
+                            $history[] = array($this->filterValue((float)str_replace(',', '.', $val), $this->seriesFilters($chart_data)));
                         } elseif (in_array($kind, array('range', 'delta', 'heat', 'states', 'wind', 'scatter'), true)) {
                             $pair = null;
                             if (gr('pair') !== '') {
@@ -1098,8 +1116,16 @@ class charts extends module
                             $history = $this->kindHistory($kind, $chart_data, $history_table, $pvalue['ID'], $pair, $start_time, $end_time, $group, $diff, $chart_ui);
                         } else {
 
+                            $flt = $this->seriesFilters($chart_data);
                             if ($group != '') {
                                 $history = array();
+                                // min and max swap places when the filters turn values over
+                                $agg_type = $group_type;
+                                if ($flt['flip'] && $agg_type == 'max') {
+                                    $agg_type = 'min';
+                                } elseif ($flt['flip'] && $agg_type == 'min') {
+                                    $agg_type = 'max';
+                                }
                                 $periods = $this->getPeriods($start_time, $end_time, $group);
                                 $total = count($periods);
                                 for ($i = 0; $i < $total; $i++) {
@@ -1107,14 +1133,14 @@ class charts extends module
                                     $rec[0] = $periods[$i]['TITLE'];
                                     $start_period_tm = $periods[$i]['START'];
                                     $end_period_tm = $periods[$i]['END'];
-                                    if ($group_type == 'max') {
+                                    if ($agg_type == 'max') {
                                         $value = getHistoryMax($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY'], $start_period_tm, $end_period_tm);
-                                    } elseif ($group_type == 'min') {
+                                    } elseif ($agg_type == 'min') {
                                         $value = getHistoryMin($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY'], $start_period_tm, $end_period_tm);
                                     } else {
                                         $value = getHistoryAvg($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY'], $start_period_tm, $end_period_tm);
                                     }
-                                    $history[] = round((float)str_replace(',', '.', $value), 2);
+                                    $history[] = round($this->filterValue((float)str_replace(',', '.', $value), $flt), 2);
                                 }
                             } else {
 
@@ -1123,7 +1149,7 @@ class charts extends module
                                     $dt = ((int)$start_time + $diff) * 1000;
                                     $data0['VALUE'] = (float)str_replace(',', '.', $data0['VALUE']);
                                     $val = (float)preg_replace('/[^\d\.\-]/', '', $data0['VALUE']);
-                                    $history[] = array($dt, $val);
+                                    $history[] = array($dt, $this->filterValue($val, $flt));
                                 }
 
                                 if (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') {
@@ -1146,7 +1172,7 @@ class charts extends module
                                     $data = array();
                                     $total = count($pre_data);
                                     // empty buckets keep the last known value
-                                    $avg = isset($data0['ID']) && $data0['ID'] ? (float)$data0['VALUE'] : 0;
+                                    $avg = isset($data0['ID']) && $data0['ID'] ? $this->filterValue((float)$data0['VALUE'], $flt) : 0;
                                     for ($i = 0; $i <= $total; $i++) {
                                         // one extra pass flushes buckets up to the end of the period
                                         $data_time = ($i < $total) ? $pre_data[$i]['UNX'] : max($end_time, $current_time) + $range;
@@ -1161,7 +1187,7 @@ class charts extends module
                                             $avg_array = array();
                                         }
                                         if ($i < $total) {
-                                            $avg_array[] = (float)str_replace(',', '.', $pre_data[$i]['VALUE']);
+                                            $avg_array[] = $this->filterValue((float)str_replace(',', '.', $pre_data[$i]['VALUE']), $flt);
                                         }
                                     }
 
@@ -1178,7 +1204,8 @@ class charts extends module
                                     if ($val != 0 && $val != 1) {
                                         $only_boolean = false;
                                     }
-                                    $history[] = array($dt, $val);
+                                    // stacked areas are already filtered when averaged
+                                    $history[] = array($dt, (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') ? $val : $this->filterValue($val, $flt));
                                 }
 
                                 if ($_GET['type'] != 'column' && !$end) {
@@ -1186,11 +1213,13 @@ class charts extends module
                                     $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
                                     $val = (float)str_replace(',', '.', $val);
                                     $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
+                                    $val = $this->filterValue((float)$val, $flt);
                                     $history[] = array($dt, (float)$val);
                                 }
 
                                 if (count($history) == 1) {
-                                    $history[] = array($dt - 60 * 1000, (float)$val);
+                                    // the single value, already filtered
+                                    $history[] = array($dt - 60 * 1000, (float)$history[0][1]);
                                 } else {
                                     if ($only_boolean) {
                                         $new_history = array();
@@ -1276,6 +1305,8 @@ class charts extends module
                 $properties[$i]['UI'] = $this->uiJson($this->seriesUiForType($series_ui, isset($prop['TYPE']) ? $prop['TYPE'] : ''));
                 if (is_array($preview)) {
                     $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
+                    // the data request of the preview carries the unsaved input filters
+                    $properties[$i]['P_FLT'] = rawurlencode(json_encode(array('finv' => $series_ui['finv'], 'fmul' => $series_ui['fmul'], 'fadd' => $series_ui['fadd'], 'fabs' => $series_ui['fabs'])));
                 }
             }
             $chart['CHART_UI'] = $this->uiJson($chart_ui);
@@ -1586,6 +1617,57 @@ class charts extends module
         return (float)preg_replace('/[^\d\.\-]/', '', str_replace(',', '.', (string)$value));
     }
 
+    // input filters of a series (options finv, fmul, fadd, fabs); the preview passes its unsaved ones in FLT
+    function seriesFilters($data)
+    {
+        if (isset($data['FLT']) && is_array($data['FLT'])) {
+            $ui = $this->sanitizeSeriesUi($data['FLT']);
+        } else {
+            list(, $ui) = $this->splitSeriesSettings(isset($data['SETTINGS']) ? $data['SETTINGS'] : '');
+        }
+        $ui = $this->seriesUiForType($ui, isset($data['TYPE']) ? $data['TYPE'] : '');
+        $f = array(
+            'inv' => !empty($ui['finv']),
+            'mul' => (isset($ui['fmul']) && $ui['fmul'] !== '' && is_numeric($ui['fmul'])) ? (float)$ui['fmul'] : 1.0,
+            'add' => (isset($ui['fadd']) && $ui['fadd'] !== '' && is_numeric($ui['fadd'])) ? (float)$ui['fadd'] : 0.0,
+            'abs' => !empty($ui['fabs']),
+        );
+        $f['on'] = $f['inv'] || $f['mul'] != 1 || $f['add'] != 0 || $f['abs'];
+        // a negative factor turns the lowest value into the highest one
+        $f['flip'] = !$f['abs'] && (($f['mul'] < 0) xor $f['inv']);
+        return $f;
+    }
+
+    // a counter is read as it is: its differences get the sign and the factor; an offset cancels out in them
+    function deltaFilters($data)
+    {
+        $f = $this->seriesFilters($data);
+        $f['add'] = 0.0;
+        $f['on'] = $f['inv'] || $f['mul'] != 1 || $f['abs'];
+        return $f;
+    }
+
+    function filterValue($v, $f)
+    {
+        if (!$f['on'] || $v === null) return $v;
+        $v = (float)$v;
+        if ($f['inv']) $v = -$v;
+        $v = $v * $f['mul'] + $f['add'];
+        if ($f['abs']) $v = abs($v);
+        // no float noise such as 0.021300000000000003 in the data
+        return round($v, 10);
+    }
+
+    function filterPoints($points, $data)
+    {
+        $f = $this->seriesFilters($data);
+        if (!$f['on']) return $points;
+        foreach ($points as $k => $p) {
+            $points[$k][1] = $this->filterValue($p[1], $f);
+        }
+        return $points;
+    }
+
     // value changes in the period; the value in effect at the start is placed at the start.
     // Bounds use FROM_UNIXTIME so they share the session clock with UNIX_TIMESTAMP(ADDED).
     function loadPoints($table, $value_id, $start_time, $end_time)
@@ -1728,10 +1810,12 @@ class charts extends module
             $end_time = $this->sessionTime($end_time, $diff);
             // one second earlier so a change right at the first border is counted
             $points = $this->withCurrent($this->loadPoints($table, $value_id, $intervals[0][0] - 1, $end_time), $chart_data, $end_time, $live);
+            if ($kind != 'delta') $points = $this->filterPoints($points, $chart_data);
             $values = $this->bucketValues($points, $intervals, $kind);
             if ($kind == 'delta') {
+                $flt = $this->deltaFilters($chart_data);
                 foreach ($values as $i => $v) {
-                    if ($v === null) $values[$i] = 0;
+                    $values[$i] = ($v === null) ? 0 : $this->filterValue($v, $flt);
                 }
             }
             return $values;
@@ -1746,15 +1830,18 @@ class charts extends module
                 $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(300, 900, 3600, 86400, 604800), 60);
             }
             $points = $this->withCurrent($this->loadPoints($table, $value_id, min($start_time, $intervals ? $intervals[0][0] : $start_time) - 1, $end_time), $chart_data, $end_time, $live);
+            if ($kind != 'delta') $points = $this->filterPoints($points, $chart_data);
             $values = $this->bucketValues($points, $intervals, $kind);
+            $flt = $this->deltaFilters($chart_data);
             foreach ($intervals as $i => $iv) {
                 if ($values[$i] === null) continue;
+                if ($kind == 'delta') $values[$i] = $this->filterValue($values[$i], $flt);
                 $x = ($iv[0] + $diff) * 1000;
                 $history[] = ($kind == 'range') ? array($x, $values[$i][0], $values[$i][1]) : array($x, $values[$i]);
             }
             return $history;
         }
-        $points = $this->withCurrent($this->loadPoints($table, $value_id, $start_time, $end_time), $chart_data, $end_time, $live);
+        $points = $this->filterPoints($this->withCurrent($this->loadPoints($table, $value_id, $start_time, $end_time), $chart_data, $end_time, $live), ($kind == 'states') ? array() : $chart_data);
         if ($kind == 'heat') {
             // time-weighted hourly averages: x is the middle of the local day, y the hour
             $intervals = $this->bucketIntervals($start_time, $end_time, $diff, array(3600), PHP_INT_MAX);
@@ -1838,7 +1925,7 @@ class charts extends module
             $speeds = array();
             $unit = '';
             if ($pair) {
-                $speeds = $this->valuesAt($this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live), $times);
+                $speeds = $this->valuesAt($this->filterPoints($this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live), $pair['DATA']), $times);
                 $limits = (isset($opts['wlim']) && $opts['wlim'] !== '') ? array_map('floatval', explode(',', $opts['wlim'])) : array(1, 3, 5, 8, 11);
                 $unit = isset($pair['DATA']['UNIT']) ? trim($pair['DATA']['UNIT']) : '';
             }
@@ -1884,7 +1971,7 @@ class charts extends module
         if ($kind == 'scatter') {
             // pairs (X, this value) at every moment either of them changed
             if (!$pair) return array();
-            $xpoints = $this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live);
+            $xpoints = $this->filterPoints($this->withCurrent($this->loadPoints($pair['TABLE'], $pair['VALUE_ID'], $start_time, $end_time), $pair['DATA'], $end_time, $live), $pair['DATA']);
             $times = array();
             foreach ($points as $p) $times[$p[0]] = 1;
             foreach ($xpoints as $p) $times[$p[0]] = 1;
