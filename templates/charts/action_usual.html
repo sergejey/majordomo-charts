@@ -1414,7 +1414,7 @@ var chartsRangeQs[#UNIQ_ID#] = '';
 function requestData[#UNIQ_ID#]() {
  //alert('load data!');
  [#begin PROPERTIES#][#if SIDX!=""#]
-    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID_URL#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR_URL#][#endif#]' + chartsRangeQs<#CHARTS.UNIQ_ID#>;
+    var url='<#ROOTHTML#>ajax/charts.html?id=<#ID#>&prop_id=[#ID_URL#]&type=[#TYPE#]&period=<#PERIOD#>&end=<#END_ENCODED#>&group=<#GROUP#>&group_type=<#GROUP_TYPE#><#PREVIEW_QS#>[#if P_STACK!=""#]&p_stack=[#P_STACK#][#endif#][#if P_FLT!=""#]&p_flt=[#P_FLT#][#endif#][#if KIND!=""#]&kind=[#KIND#][#endif#][#if PAIR!=""#]&pair=[#PAIR_URL#][#endif#]' + chartsRangeQs<#CHARTS.UNIQ_ID#>;
     $.ajax({
         url: url,
         success: function(data) {
