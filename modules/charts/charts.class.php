@@ -216,6 +216,30 @@ class charts extends module
         return array(1, 1440);
     }
 
+    private function isChartValueValid($value)
+    {
+        if ($value === null) {
+            return false;
+        }
+        if (is_string($value)) {
+            $v = trim($value);
+            if ($v === '' || strtolower($v) === 'null' || strtolower($v) === 'nan') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function normalizeChartValue($value)
+    {
+        // Keep comma decimals, but do not turn "null"/empty into 0.
+        if (!$this->isChartValueValid($value)) {
+            return null;
+        }
+        $value = str_replace(',', '.', (string)$value);
+        return (float)preg_replace('/[^\d\.\-]/', '', $value);
+    }
+
     function uiColor($v)
     {
         $v = trim((string)$v);
@@ -1101,9 +1125,10 @@ class charts extends module
 
                         $kind = gr('kind');
                         if ($real_depth == 0) {
-                            $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
-                            $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
-                            $history[] = array($this->filterValue((float)str_replace(',', '.', $val), $this->seriesFilters($chart_data)));
+                            $curRaw = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
+                            if ($this->isChartValueValid($curRaw)) {
+                                $history[] = array($this->filterValue($this->normalizeChartValue($curRaw), $this->seriesFilters($chart_data)));
+                            }
                         } elseif (in_array($kind, array('range', 'delta', 'heat', 'states', 'wind', 'scatter'), true)) {
                             $pair = null;
                             if (gr('pair') !== '') {
@@ -1144,16 +1169,15 @@ class charts extends module
                                 }
                             } else {
 
-                                $data0 = SQLSelectOne("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED<=('" . date('Y-m-d H:i:s', $start_time) . "') ORDER BY ADDED DESC LIMIT 1");
-                                if ($data0['ID']) {
+                                $data0 = SQLSelectOne("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED<=('" . date('Y-m-d H:i:s', $start_time) . "') ORDER BY ADDED DESC, ID DESC LIMIT 1");
+                                if ($data0['ID'] && $this->isChartValueValid($data0['VALUE'])) {
                                     $dt = ((int)$start_time + $diff) * 1000;
-                                    $data0['VALUE'] = (float)str_replace(',', '.', $data0['VALUE']);
-                                    $val = (float)preg_replace('/[^\d\.\-]/', '', $data0['VALUE']);
-                                    $history[] = array($dt, $this->filterValue($val, $flt));
+                                    $val = $this->filterValue($this->normalizeChartValue($data0['VALUE']), $flt);
+                                    $history[] = array($dt, $val);
                                 }
 
                                 if (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') {
-                                    $pre_data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
+                                    $pre_data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED, ID");
                                     // the interval follows the length of the period (at most 150 of them),
                                     // not its unit: a one-day period counted in days gave a single average
                                     $range = 604800;
@@ -1172,7 +1196,7 @@ class charts extends module
                                     $data = array();
                                     $total = count($pre_data);
                                     // empty buckets keep the last known value
-                                    $avg = isset($data0['ID']) && $data0['ID'] ? $this->filterValue((float)$data0['VALUE'], $flt) : 0;
+                                    $avg = (isset($data0['ID']) && $data0['ID'] && $this->isChartValueValid($data0['VALUE'])) ? $this->filterValue($this->normalizeChartValue($data0['VALUE']), $flt) : 0;
                                     for ($i = 0; $i <= $total; $i++) {
                                         // one extra pass flushes buckets up to the end of the period
                                         $data_time = ($i < $total) ? $pre_data[$i]['UNX'] : max($end_time, $current_time) + $range;
@@ -1186,21 +1210,23 @@ class charts extends module
                                             $current_time += $range;
                                             $avg_array = array();
                                         }
-                                        if ($i < $total) {
-                                            $avg_array[] = $this->filterValue((float)str_replace(',', '.', $pre_data[$i]['VALUE']), $flt);
+                                        if ($i < $total && $this->isChartValueValid($pre_data[$i]['VALUE'])) {
+                                            $avg_array[] = $this->filterValue($this->normalizeChartValue($pre_data[$i]['VALUE']), $flt);
                                         }
                                     }
 
                                 } else {
-                                    $data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED");
+                                    $data = SQLSelect("SELECT ID, VALUE, UNIX_TIMESTAMP(ADDED) as UNX, ADDED FROM $history_table WHERE VALUE_ID='" . $pvalue['ID'] . "' AND ADDED>=('" . date('Y-m-d H:i:s', $start_time) . "') AND ADDED<=('" . date('Y-m-d H:i:s', $end_time) . "') ORDER BY ADDED, ID");
                                 }
 
                                 $total = count($data);
                                 $only_boolean = true;
                                 for ($i = 0; $i < $total; $i++) {
+                                    if (!$this->isChartValueValid($data[$i]['VALUE'])) {
+                                        continue;
+                                    }
                                     $dt = ((int)$data[$i]['UNX'] + $diff) * 1000;
-                                    $data[$i]['VALUE'] = (float)str_replace(',', '.', $data[$i]['VALUE']);
-                                    $val = (float)preg_replace('/[^\d\.\-]/', '', $data[$i]['VALUE']);
+                                    $val = $this->normalizeChartValue($data[$i]['VALUE']);
                                     if ($val != 0 && $val != 1) {
                                         $only_boolean = false;
                                     }
@@ -1208,34 +1234,56 @@ class charts extends module
                                     $history[] = array($dt, (isset($chart_data['TYPE']) && $chart_data['TYPE'] == 'area_stack') ? $val : $this->filterValue($val, $flt));
                                 }
 
-                                if ($_GET['type'] != 'column' && !$end) {
-                                    $dt = (time() + $diff) * 1000;
-                                    $val = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
-                                    $val = (float)str_replace(',', '.', $val);
-                                    $val = (float)preg_replace('/[^\d\.\-]/', '', $val);
-                                    $val = $this->filterValue((float)$val, $flt);
-                                    $history[] = array($dt, (float)$val);
+                                if ((!isset($_GET['type']) || $_GET['type'] != 'column') && !$end) {
+                                    $curRaw = getGlobal($chart_data['LINKED_OBJECT'] . '.' . $chart_data['LINKED_PROPERTY']);
+                                    if ($this->isChartValueValid($curRaw)) {
+                                        $dt = (time() + $diff) * 1000;
+                                        $history[] = array($dt, $this->filterValue($this->normalizeChartValue($curRaw), $flt));
+                                    }
                                 }
 
+                                // Normalise points: strictly increasing timestamps, latest point wins on duplicates.
+                                $clean_history = array();
+                                $total = count($history);
+                                for ($i = 0; $i < $total; $i++) {
+                                    $pt = $history[$i];
+                                    if (!is_array($pt) || count($pt) < 2) {
+                                        continue;
+                                    }
+                                    $cnt = count($clean_history);
+                                    if ($cnt > 0 && $pt[0] <= $clean_history[$cnt - 1][0]) {
+                                        if ($pt[0] == $clean_history[$cnt - 1][0]) {
+                                            $clean_history[$cnt - 1][1] = $pt[1];
+                                        }
+                                        continue;
+                                    }
+                                    $clean_history[] = $pt;
+                                }
+                                $history = $clean_history;
+                                unset($clean_history);
+
                                 if (count($history) == 1) {
-                                    // the single value, already filtered
-                                    $history[] = array($dt - 60 * 1000, (float)$history[0][1]);
-                                } else {
-                                    if ($only_boolean) {
-                                        $new_history = array();
-                                        $total = count($history);
-                                        for ($i = 0; $i < $total; $i++) {
-                                            $new_history[] = $history[$i];
-                                            if (isset($history[$i + 1])) {
-                                                $new_rec = $history[$i + 1];
-                                                $new_rec[0] = $new_rec[0] - 1;
-                                                $new_rec[1] = $history[$i][1];
-                                                $new_history[] = $new_rec;
+                                    $point = $history[0];
+                                    $history = array(array($point[0] - 60 * 1000, $point[1]), $point);
+                                } elseif (count($history) > 1 && $only_boolean) {
+                                    $new_history = array();
+                                    $total = count($history);
+                                    for ($i = 0; $i < $total; $i++) {
+                                        $new_history[] = $history[$i];
+                                        if (isset($history[$i + 1])) {
+                                            $next = $history[$i + 1];
+                                            if ($next[0] > $history[$i][0] && $next[1] != $history[$i][1]) {
+                                                $step = $next;
+                                                $step[0] = $next[0] - 1;
+                                                $step[1] = $history[$i][1];
+                                                if ($step[0] > $history[$i][0]) {
+                                                    $new_history[] = $step;
+                                                }
                                             }
                                         }
-                                        $history = $new_history;
-                                        unset($new_history);
                                     }
+                                    $history = $new_history;
+                                    unset($new_history);
                                 }
 
                             }
