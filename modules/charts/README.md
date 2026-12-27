@@ -611,8 +611,8 @@ languages/charts_ua.php              подключает charts_uk.php для �
 languages/charts_default.php         английские строки (по умолчанию)
 modules/charts/charts.class.php      модуль: данные, настройки, экспорт/импорт, getImage
 modules/charts/charts_image.class.php картинка графика средствами PHP (GD), для getImage
-modules/charts/charts_help.class.php  справка в панели управления: этот README в виде страницы
-modules/charts/README.md             копия этого файла для справки (маркет при установке удаляет README.md из корня сайта)
+modules/charts/charts_help.class.php  справка в панели управления: этот файл в виде страницы
+modules/charts/README.md             это описание; README.md в корне репозитория — краткий, со ссылкой сюда (маркет при установке удаляет README.md из корня архива)
 modules/charts/charts_edit.inc.php   сохранение графика и серий
 modules/charts/charts_search.inc.php список графиков
 modules/charts/charts_widgets.js.php виджет для панелей

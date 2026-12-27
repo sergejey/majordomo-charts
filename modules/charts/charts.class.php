@@ -136,15 +136,9 @@ class charts extends module
         if ($this->view_mode == 'help') {
             // the README of the module is the help page
             include_once(dirname(__FILE__) . '/charts_help.class.php');
-            // the market drops README.md of the site root on install, so the module keeps its own copy
-            $out['HELP_HTML'] = '';
-            foreach (array(dirname(__FILE__) . '/README.md', dirname(__FILE__) . '/../../README.md') as $readme) {
-                $text = is_file($readme) ? file_get_contents($readme) : '';
-                if (strpos($text, '# majordomo-charts') === 0) {
-                    $out['HELP_HTML'] = chartsHelp::render($text);
-                    break;
-                }
-            }
+            // the description lives in the module folder: the market drops README.md of the archive root on install
+            $readme = dirname(__FILE__) . '/README.md';
+            $out['HELP_HTML'] = is_file($readme) ? chartsHelp::render(file_get_contents($readme)) : '';
         }
 
         if ($this->view_mode == 'update_settings') {
