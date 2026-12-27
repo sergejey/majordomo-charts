@@ -133,6 +133,20 @@ class charts extends module
             $out['SET_DATASOURCE'] = 1;
         }
 
+        if ($this->view_mode == 'help') {
+            // the README of the module is the help page
+            include_once(dirname(__FILE__) . '/charts_help.class.php');
+            // the market drops README.md of the site root on install, so the module keeps its own copy
+            $out['HELP_HTML'] = '';
+            foreach (array(dirname(__FILE__) . '/README.md', dirname(__FILE__) . '/../../README.md') as $readme) {
+                $text = is_file($readme) ? file_get_contents($readme) : '';
+                if (strpos($text, '# majordomo-charts') === 0) {
+                    $out['HELP_HTML'] = chartsHelp::render($text);
+                    break;
+                }
+            }
+        }
+
         if ($this->view_mode == 'update_settings') {
             $this->getConfig();
             $this->config['IMAGE_LOCAL_ONLY'] = gr('image_local_only') ? 1 : 0;
@@ -340,6 +354,8 @@ class charts extends module
             'logb' => array('num'),
             'opp' => array('option', array('left', 'right')),
             'atitle' => array('text', 60),
+            // an axis of its own even when another series has the same unit
+            'aown' => array('bool'),
             'dash' => array('option', array('ShortDash', 'ShortDot', 'Dot', 'Dash', 'LongDash', 'DashDot')),
             'fop' => array('int0', 0, 100),
             'msz' => array('int', 1, 12),
@@ -428,6 +444,7 @@ class charts extends module
             array('fadd', 'number', 'CHARTS_FILTER_OFFSET', 'types' => $values, 'step' => 'any', 'placeholder' => '0'),
             array('fabs', 'check', 'CHARTS_FILTER_ABS', 'types' => $values),
             array('atitle', 'text', 'CHARTS_AXIS_TITLE', 'types' => $axis),
+            array('aown', 'check', 'CHARTS_AXIS_OWN', 'types' => $axis),
             array('opp', 'select', 'CHARTS_AXIS_SIDE', 'types' => $axis, 'empty' => 'CHARTS_AUTO', 'options' => array('left' => 'CHARTS_ALIGN_LEFT', 'right' => 'CHARTS_ALIGN_RIGHT')),
             array('log', 'select', 'CHARTS_LOG_SCALE', 'types' => $axis . ' xy', 'empty' => 'NO', 'options' => array('1' => 'CHARTS_LOG_POSITIVE', 'neg' => 'CHARTS_LOG_NEGATIVE', 'sym' => 'CHARTS_LOG_SIGNED')),
             array('logb', 'number', 'CHARTS_LOG_BASE', 'types' => $axis . ' xy', 'step' => 'any', 'placeholder' => '0'),
@@ -1303,6 +1320,7 @@ class charts extends module
                 list($raw, $series_ui) = $this->splitSeriesSettings(isset($prop['SETTINGS']) ? $prop['SETTINGS'] : '');
                 $properties[$i]['SETTINGS'] = $raw;
                 $properties[$i]['UI'] = $this->uiJson($this->seriesUiForType($series_ui, isset($prop['TYPE']) ? $prop['TYPE'] : ''));
+                $properties[$i]['AXIS_OWN'] = !empty($series_ui['aown']) ? 1 : 0;
                 if (is_array($preview)) {
                     $properties[$i]['P_STACK'] = (isset($prop['TYPE']) && $prop['TYPE'] == 'area_stack') ? '1' : '0';
                     // the data request of the preview carries the unsaved input filters
@@ -1426,6 +1444,25 @@ class charts extends module
                 $this->seriesLayout($chart, $properties, $i);
             }
             $properties[count($properties) - 1]['LAST'] = 1;
+            // series of one unit share an axis; an empty unit or "own axis" keeps one of its own
+            $axis_of_unit = array();
+            $axes = 0;
+            for ($i = 0; $i < $total; $i++) {
+                $u = isset($properties[$i]['UNIT']) ? (string)$properties[$i]['UNIT'] : '';
+                if (!empty($properties[$i]['AXIS_OWN']) && $total > 1) $chart['MULTIPLE_AXIS'] = 1;
+                if ($u !== '' && empty($properties[$i]['AXIS_OWN']) && isset($axis_of_unit[$u])) {
+                    $properties[$i]['AXIS'] = $axis_of_unit[$u];
+                    $properties[$i]['AXIS_HIDDEN'] = 1;
+                    // a shared axis is not named after one of its series and has no series colour
+                    $properties[$axis_of_unit[$u]]['AXIS_SHARED'] = 1;
+                } else {
+                    $properties[$i]['AXIS'] = $i;
+                    $properties[$i]['AXIS_HIDDEN'] = 0;
+                    $properties[$i]['AXIS_SHARED'] = 0;
+                    if ($u !== '' && empty($properties[$i]['AXIS_OWN'])) $axis_of_unit[$u] = $i;
+                    $axes++;
+                }
+            }
             if ($chart['SPECIAL'] != '') {
                 // these charts are not split into group categories
                 $out['GROUP'] = '';
@@ -1442,8 +1479,13 @@ class charts extends module
                 $chart['PBTN'] = 1;
                 $chart['PBTN_LIST'] = $this->periodButtons($chart['HISTORY_DEPTH'], $chart['HISTORY_TYPE']);
             }
-            if ($total == 2 && !empty($chart['MULTIPLE_AXIS'])) {
-                $properties[count($properties) - 1]['OPPOSITE'] = 1;
+            if ($axes == 2 && !empty($chart['MULTIPLE_AXIS'])) {
+                for ($i = $total - 1; $i > 0; $i--) {
+                    if (empty($properties[$i]['AXIS_HIDDEN'])) {
+                        $properties[$i]['OPPOSITE'] = 1;
+                        break;
+                    }
+                }
             }
             if (isset($out['GROUP'])) $chart['GROUP'] = $out['GROUP'];
             if (isset($out['GROUP_CATEGORIES'])) $chart['GROUP_CATEGORIES'] = $out['GROUP_CATEGORIES'];
@@ -1464,6 +1506,8 @@ class charts extends module
                         $properties[$i]['SIDX'] = '0';
                     }
                     $properties[$i]['OPPOSITE'] = 0;
+                    $properties[$i]['AXIS'] = 0;
+                    $properties[$i]['AXIS_HIDDEN'] = 0;
                     $new_chart['PROPERTIES'] = array($properties[$i]);
                     $new_chart['UNIQ_ID'] = 'chart_' . rand(0, 99999);
                     //$new_chart['HEIGHT']='200px';

@@ -41,18 +41,19 @@ chart: {
   {
    labels: {
     format: '{value} [#UNIT_JS#]',
-    style: {
+    [#if AXIS_SHARED!="1"#]style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
-    }
+    }[#endif#]
    },
    title: {
-    text: '[#TITLE_JS#]',
-    style: {
+    text: '[#if AXIS_SHARED!="1"#][#TITLE_JS#][#endif#]',
+    [#if AXIS_SHARED!="1"#]style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
-    }
+    }[#endif#]
    },
    [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
    [#if OPPOSITE="1"#]opposite: true,[#endif#]
+   [#if AXIS_HIDDEN="1"#]visible: false,[#endif#]
   }
   [#if LAST!="1"#], [#endif#]
   [#end PROPERTIES#]
@@ -125,7 +126,7 @@ series: [
     enabled: false
    },
   [#endif#]
-  [#if "<#MULTIPLE_AXIS#>"=="1"#]yAxis: [#NUM#],[#endif#]
+  [#if "<#MULTIPLE_AXIS#>"=="1"#]yAxis: [#AXIS#],[#endif#]
   data: []
  }[#if LAST!="1"#], [#endif#]
  [#end PROPERTIES#]

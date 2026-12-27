@@ -1550,6 +1550,15 @@ class chartsImage
 
     function axisRange($a, $i, $len)
     {
+        $a = $this->axisRangeOf($a, $i, $len);
+        // an axis switched off (visible: false) takes no room and draws nothing
+        $a['hidden'] = ($this->get($a['opt'], 'visible', true) === false);
+        if ($a['hidden']) $a['empty'] = true;
+        return $a;
+    }
+
+    function axisRangeOf($a, $i, $len)
+    {
         $opt = $a['opt'];
         $a['len'] = $len;
         if ($a['cat']) {
@@ -1929,6 +1938,7 @@ class chartsImage
 
     function axisTitleSize($a)
     {
+        if (!empty($a['hidden'])) return 0;
         $t = $this->get($a['opt'], 'title.text');
         if ($t === null || $t === '' || $t === false) return 0;
         $st = $this->textStyle($this->get($a['opt'], 'title.style'), array('fontSize' => '12px'));
@@ -2041,7 +2051,7 @@ class chartsImage
         list($px, $py, $pw, $ph) = $this->plot;
         if (!empty($a['empty'])) {
             // an axis without data shows its title only
-            $this->axisTitle($a, false);
+            if (empty($a['hidden'])) $this->axisTitle($a, false);
             return;
         }
         $lw = (float)$this->get($opt, 'lineWidth', $a['which'] == 'x' ? 1 : 0);
