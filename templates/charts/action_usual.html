@@ -759,8 +759,9 @@
   if (config.chart.polar && cu.wsec === '8' && xa && Highcharts.isArray(xa.categories)) {
    xa.categories = xa.categories.filter(function (c, n) { return n % 2 === 0; });
   }
-  if (type === 'xrange' && cu.xrh) {
-   (config.series || []).forEach(function (s) { s.pointWidth = cu.xrh; });
+  if (cu.xrh) {
+   // bar height of state bars, on their own chart or under lines
+   (config.series || []).forEach(function (s) { if (type === 'xrange' || s.type === 'xrange') s.pointWidth = cu.xrh; });
   }
  }
  function chartsApplyUi(config, cu, sus) {
@@ -1061,7 +1062,8 @@
    var color = su.color || palette[i % (palette.length || 1)];
    if (su.color) s.color = su.color;
    // axis texts take the series colour (an own colour or one of a chosen palette)
-   if ((su.color || config.colors) && yAxes[i]) {
+   // the rows of state bars under lines belong to several series and keep the axis colour
+   if ((su.color || config.colors) && yAxes[i] && !(s.type === 'xrange' && type !== 'xrange')) {
     ['labels', 'title'].forEach(function (k) {
      if (yAxes[i][k] && yAxes[i][k].style && type !== 'solidgauge') yAxes[i][k].style.color = color;
     });
@@ -1422,7 +1424,7 @@ function requestData[#UNIQ_ID#]() {
          if (obj.RESULT=='OK') {
           var history_count=obj.HISTORY.length;
           if (history_count>0) {
-           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#SIDX#]], obj.HISTORY, '[#KIND#]', [#SIDX#]);
+           chartsSetHistory(chart<#CHARTS.UNIQ_ID#>.series[[#SIDX#]], obj.HISTORY, '[#KIND#]', [#YROW#]);
           }
          }
         },

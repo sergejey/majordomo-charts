@@ -23,6 +23,9 @@ Usage: <b>&#091#module name="charts"#&#093</b>
   <li[#if TAB="data"#] class="active"[#endif#]>
    <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=data">&#060#LANG_DATA#&#062</a>
   </li>
+  <li class="pull-right">
+   <a href="?data_source=charts&view_mode=help#[#if TAB="data"#]настройки-серии[#else#]настройки-графика[#endif#]" target="_blank"><i class="glyphicon glyphicon-question-sign"></i> <#LANG_CHARTS_HELP#></a>
+  </li>
 </ul>
 &nbsp;<br/>
    [#endif ID#]
@@ -44,6 +47,32 @@ Usage: <b>&#091#module name="charts" id="<#ID#>"#&#093</b> or <b>&#091#module na
 
  [#endif VIEW_MODE#]
  <!-- / table charts edit -->
+ <!-- help -->
+ [#if VIEW_MODE="help"#]
+ <p><a href="?data_source=charts" class="btn btn-default"><i class="glyphicon glyphicon-arrow-left"></i> <#LANG_BACK#></a></p>
+ [#if HELP_HTML!=""#]<div class="charts-help">[#HELP_HTML#]</div>[#endif#]
+ <style>
+  .charts-help { max-width: 980px; line-height: 1.5; }
+  .charts-help h1 { font-size: 26px; }
+  .charts-help h2 { font-size: 21px; margin-top: 28px; padding-bottom: 4px; border-bottom: 1px solid rgba(128,128,128,.3); }
+  .charts-help h3 { font-size: 17px; margin-top: 20px; }
+  .charts-help pre { white-space: pre-wrap; word-break: break-word; }
+  .charts-help code { white-space: normal; }
+  .charts-help pre code { white-space: pre-wrap; }
+  .charts-help-table { overflow-x: auto; }
+  .charts-help-table td, .charts-help-table th { vertical-align: top; }
+  .charts-help [id] { scroll-margin-top: 70px; }
+ </style>
+ <script>
+  // the panel lays itself out after load: go to the section asked for in the address once it has
+  $(function () {
+   var id = decodeURIComponent((location.hash || '').substr(1));
+   var el = id ? document.getElementById(id) : null;
+   if (el) setTimeout(function () { el.scrollIntoView(); }, 300);
+  });
+ </script>
+ [#endif VIEW_MODE#]
+ <!-- / help -->
  <!-- table charts view --> 
  [#if VIEW_MODE="view_charts"#]
    [#if TAB=""#]

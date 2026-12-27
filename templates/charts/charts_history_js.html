@@ -38,22 +38,42 @@ chart: {
 [#if MULTIPLE_AXIS="1"#]
  yAxis: [
   [#begin PROPERTIES#]
+[#if STATES_AXIS="1"#]
   {
+   // rows of the state bars under the lines
+   title: {
+    text: ''
+   },
+   categories: [[#STATES_CATS#]],
+   reversed: true,
+   min: 0,
+   max: [#STATES_LAST#],
+   top: '[#STATES_TOP#]%',
+   height: '[#STATES_H#]%',
+   offset: 0,
+   gridLineWidth: 1,
+   [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
+  }
+[#else STATES_AXIS#]
+  {
+   [#if PANE_H!=""#]top: '0%', height: '[#PANE_H#]%',[#endif#]
    labels: {
     format: '{value} [#UNIT_JS#]',
-    style: {
+    [#if AXIS_SHARED!="1"#]style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
-    }
+    }[#endif#]
    },
    title: {
-    text: '[#TITLE_JS#]',
-    style: {
+    text: '[#if AXIS_SHARED!="1"#][#TITLE_JS#][#endif#]',
+    [#if AXIS_SHARED!="1"#]style: {
      color: Highcharts.getOptions().colors[[#NUM#]]
-    }
+    }[#endif#]
    },
    [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
    [#if OPPOSITE="1"#]opposite: true,[#endif#]
+   [#if AXIS_HIDDEN="1"#]visible: false,[#endif#]
   }
+[#endif STATES_AXIS#]
   [#if LAST!="1"#], [#endif#]
   [#end PROPERTIES#]
   ],
@@ -62,7 +82,25 @@ chart: {
 
  yAxis: [
  [#begin PROPERTIES#]
+[#if STATES_AXIS="1"#]
   {
+   // rows of the state bars under the lines
+   title: {
+    text: ''
+   },
+   categories: [[#STATES_CATS#]],
+   reversed: true,
+   min: 0,
+   max: [#STATES_LAST#],
+   top: '[#STATES_TOP#]%',
+   height: '[#STATES_H#]%',
+   offset: 0,
+   gridLineWidth: 1,
+   [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
+  }
+[#else STATES_AXIS#]
+  {
+   [#if PANE_H!=""#]top: '0%', height: '[#PANE_H#]%',[#endif#]
    labels: {
     format: '{value} [#UNIT_JS#]',
     style: {
@@ -77,7 +115,9 @@ chart: {
   },
   [#if SETTINGS!=""#][#SETTINGS#],[#endif#]
   [#if OPPOSITE="1"#]opposite: true,[#endif#]
+  [#if AXIS_HIDDEN="1"#][#if KIND="states"#]visible: false,[#endif#][#endif#]
  }
+[#endif STATES_AXIS#]
  [#if LAST!="1"#], [#endif#]
  [#end PROPERTIES#]
  ],
@@ -95,6 +135,36 @@ plotOptions: {
  },
  series: {
   fillOpacity: 0.25
+ },
+ xrange: {
+  borderRadius: 3,
+  grouping: false,
+  // a state bar keeps the colour of its series
+  colorByPoint: false,
+  minPointLength: 3,
+  pointWidth: 14,
+  // the other rows stay bright while one is under the pointer
+  states: {
+   inactive: {
+    enabled: false
+   }
+  },
+  dataLabels: {
+   enabled: true,
+   inside: true,
+   style: {
+    fontSize: '10px',
+    fontWeight: 'normal',
+    textOutline: 'none'
+   },
+   // values are written on the bars that are wide enough, on/off bars have no labels
+   formatter: function () {
+    var text = (this.point.vl !== undefined) ? this.point.vl : (this.series.chartsBinary ? null : Highcharts.numberFormat(this.point.v, -1));
+    var w = this.point.shapeArgs && this.point.shapeArgs.width;
+    if (text === null || (typeof w === 'number' && w < String(text).length * 7 + 8)) return null;
+    return text;
+   }
+  }
  },
 },
 
@@ -116,6 +186,11 @@ series: [
    chartsNum: [#NUM#],
    tooltip: {
    valueSuffix: ' [#UNIT_JS#]',
+   [#if KIND="states"#]pointFormatter: function () {
+    var text = (this.vl !== undefined) ? this.vl : Highcharts.numberFormat(this.v, -1) + ' [#UNIT_JS#]';
+    // one line with the values of the lines: the name tells which row it is
+    return ' <span style="color:' + this.color + '">' + this.series.name + ': ' + text + '</span>';
+   },[#endif#]
    [#if KIND="range"#]pointFormat: '<span style="color:{series.color}">{point.low} – {point.high}</span>',[#endif#]
    [#if TYPE="scatter"#]headerFormat: '<span style="font-size:10px">{point.key}</span><br/>', pointFormat: '<span style="color:{series.color}">\u25CF</span> {series.name}: <b>{point.y}</b><br/>', xDateFormat: '%e.%m %H:%M',[#endif#]
   },
@@ -125,7 +200,7 @@ series: [
     enabled: false
    },
   [#endif#]
-  [#if "<#MULTIPLE_AXIS#>"=="1"#]yAxis: [#NUM#],[#endif#]
+  [#if YAXIS!=""#]yAxis: [#YAXIS#],[#endif#]
   data: []
  }[#if LAST!="1"#], [#endif#]
  [#end PROPERTIES#]

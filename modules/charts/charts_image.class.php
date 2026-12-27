@@ -1496,6 +1496,19 @@ class chartsImage
         return array($min, $max, $th);
     }
 
+    // part of the plot height taken by a vertical axis (top and height in pixels or "70%")
+    function paneOf($opt, $full)
+    {
+        $part = function ($v, $def) use ($full) {
+            if ($v === null || $v === '') return $def;
+            if (is_string($v) && substr(trim($v), -1) == '%') return $full * (float)$v / 100;
+            return is_numeric($v) ? (float)$v : $def;
+        };
+        $top = max(0, min($full, $part($this->get($opt, 'top'), 0)));
+        $len = max(1, min($full - $top, $part($this->get($opt, 'height'), $full - $top)));
+        return array($top, $len);
+    }
+
     function buildAxes($plotW, $plotH)
     {
         $this->xAxes = array();
@@ -1532,7 +1545,10 @@ class chartsImage
             }
         }
         foreach ($this->xAxes as $i => $a) $this->xAxes[$i] = $this->axisRange($a, $i, $bar ? $plotH : $plotW);
-        foreach ($this->yAxes as $i => $a) $this->yAxes[$i] = $this->axisRange($a, $i, $bar ? $plotW : $plotH);
+        foreach ($this->yAxes as $i => $a) {
+            $pane = $this->paneOf($a['opt'], $plotH);
+            $this->yAxes[$i] = $this->axisRange($a, $i, $bar ? $plotW : $pane[1]);
+        }
         $this->alignTicks();
     }
 
@@ -1549,6 +1565,15 @@ class chartsImage
     }
 
     function axisRange($a, $i, $len)
+    {
+        $a = $this->axisRangeOf($a, $i, $len);
+        // an axis switched off (visible: false) takes no room and draws nothing
+        $a['hidden'] = ($this->get($a['opt'], 'visible', true) === false);
+        if ($a['hidden']) $a['empty'] = true;
+        return $a;
+    }
+
+    function axisRangeOf($a, $i, $len)
     {
         $opt = $a['opt'];
         $a['len'] = $len;
@@ -1775,11 +1800,13 @@ class chartsImage
         if (count($this->yAxes) < 2 || $this->get($this->o, 'chart.alignTicks', true) === false) return;
         $max = 0;
         foreach ($this->yAxes as $a) {
+            // the rows of state bars under lines are not aligned with the lines
+            if ($a['cats'] !== null && $this->type != 'xrange') continue;
             if ($a['log'] || $a['cats'] !== null || isset($a['opt']['tickPositions'])) return;
             if (empty($a['empty'])) $max = max($max, count($a['ticks']));
         }
         foreach ($this->yAxes as $i => $a) {
-            if (!empty($a['empty'])) continue;
+            if (!empty($a['empty']) || $a['cats'] !== null) continue;
             $n = count($a['ticks']);
             if ($n < 2 || $n >= $max) continue;
             $step = $a['ticks'][1] - $a['ticks'][0];
@@ -1829,15 +1856,24 @@ class chartsImage
         $this->buildAxes($right - $left, $bottom - $top);
         for ($pass = 0; $pass < 2; $pass++) {
             $marg = array('left' => 0, 'right' => 0, 'bottom' => 0, 'top' => 0);
+            $own = array();
             $vertAxes = $bar ? $this->xAxes : $this->yAxes;
             $horAxes = $bar ? $this->yAxes : $this->xAxes;
             foreach ($vertAxes as $k => $a) {
                 $w = $this->axisLabelWidth($a);
                 $tw = $this->axisTitleSize($a);
                 $side = $a['opposite'] ? 'right' : 'left';
+                $need = $w + ($w > 0 ? 8 : 0) + ($tw > 0 ? $tw + 6 : 0);
+                if (isset($a['opt']['offset']) && is_numeric($a['opt']['offset'])) {
+                    // an axis of its own pane (state rows under lines) stands at the given offset
+                    $vertAxes[$k]['offset'] = (float)$a['opt']['offset'];
+                    $own[$side] = max(isset($own[$side]) ? $own[$side] : 0, $vertAxes[$k]['offset'] + $need);
+                    continue;
+                }
                 $vertAxes[$k]['offset'] = $marg[$side];
-                $marg[$side] += $w + ($w > 0 ? 8 : 0) + ($tw > 0 ? $tw + 6 : 0);
+                $marg[$side] += $need;
             }
+            foreach ($own as $side => $need) $marg[$side] = max($marg[$side], $need);
             foreach ($horAxes as $k => $a) {
                 $h = $this->axisLabelHeight($a);
                 $tw = $this->axisTitleSize($a);
@@ -1877,8 +1913,9 @@ class chartsImage
             $this->xAxes[$k]['len'] = $a['horiz'] ? $pw : $ph;
         }
         foreach ($this->yAxes as $k => $a) {
-            $this->yAxes[$k]['start'] = $a['horiz'] ? $px : $py;
-            $this->yAxes[$k]['len'] = $a['horiz'] ? $pw : $ph;
+            $pane = $a['horiz'] ? array(0, $pw) : $this->paneOf($a['opt'], $ph);
+            $this->yAxes[$k]['start'] = ($a['horiz'] ? $px : $py) + $pane[0];
+            $this->yAxes[$k]['len'] = $pane[1];
         }
         // plot background and border
         $pbg = $this->get($this->o, 'chart.plotBackgroundColor');
@@ -1929,6 +1966,7 @@ class chartsImage
 
     function axisTitleSize($a)
     {
+        if (!empty($a['hidden'])) return 0;
         $t = $this->get($a['opt'], 'title.text');
         if ($t === null || $t === '' || $t === false) return 0;
         $st = $this->textStyle($this->get($a['opt'], 'title.style'), array('fontSize' => '12px'));
@@ -1975,7 +2013,7 @@ class chartsImage
         $dash = $this->get($opt, 'gridLineDashStyle');
         list($px, $py, $pw, $ph) = $this->plot;
         $ticks = $a['ticks'];
-        if ($a['cats'] !== null && $a['which'] == 'y' && $this->type == 'xrange') {
+        if ($a['cats'] !== null && $a['which'] == 'y' && ($this->type == 'xrange' || $this->get($a['opt'], 'top') !== null)) {
             // rows of state bars are separated by the grid
             $ticks = array();
             for ($v = $a['lmin']; $v <= $a['lmax'] + 1e-9; $v += 1) $ticks[] = $v;
@@ -2041,7 +2079,7 @@ class chartsImage
         list($px, $py, $pw, $ph) = $this->plot;
         if (!empty($a['empty'])) {
             // an axis without data shows its title only
-            $this->axisTitle($a, false);
+            if (empty($a['hidden'])) $this->axisTitle($a, false);
             return;
         }
         $lw = (float)$this->get($opt, 'lineWidth', $a['which'] == 'x' ? 1 : 0);
@@ -2052,7 +2090,8 @@ class chartsImage
             if ($lw > 0) $this->line(array($px, $y, $px + $pw, $y), $lw, $lineColor);
         } else {
             $x = $a['opposite'] ? $px + $pw + $offset : $px - $offset;
-            if ($lw > 0) $this->line(array($x, $py, $x, $py + $ph), $lw, $lineColor);
+            $y1 = isset($a['start']) ? $a['start'] : $py;
+            if ($lw > 0) $this->line(array($x, $y1, $x, $y1 + (isset($a['start']) ? $a['len'] : $ph)), $lw, $lineColor);
         }
         $tw = (float)$this->get($opt, 'tickWidth', $a['which'] == 'x' ? 1 : 0);
         if ($a['cats'] !== null && $a['which'] == 'y') $tw = 0;
@@ -2126,12 +2165,14 @@ class chartsImage
             } else {
                 $lw2 = $labelsOn ? $this->axisLabelWidth($a) + 8 : 4;
                 $th = $tst['size'] * 1.2;
+                // the middle of the pane of the axis
+                $cy = isset($a['start']) ? $a['start'] + $a['len'] / 2 : $py + $ph / 2;
                 if ($a['opposite']) {
                     $x = $px + $pw + $offset + $lw2 + 4 + $th * 0.8;
-                    $this->text($x, $py + $ph / 2, $title, $tst, 'center', 'baseline', 270);
+                    $this->text($x, $cy, $title, $tst, 'center', 'baseline', 270);
                 } else {
                     $x = $px - $offset - $lw2 - 4 - $th * 0.2;
-                    $this->text($x, $py + $ph / 2, $title, $tst, 'center', 'baseline', 90);
+                    $this->text($x, $cy, $title, $tst, 'center', 'baseline', 90);
                 }
             }
         }
