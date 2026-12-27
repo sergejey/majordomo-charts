@@ -1423,6 +1423,9 @@ class charts extends module
             $prop_name = $properties[0]['LINKED_PROPERTY'];
             $unit = isset($properties[0]['UNIT']) ? $properties[0]['UNIT'] : '';
             $chart['FIRST_UNIT'] = $unit;
+            // state bars after a line get rows of their own under the lines (not in grouped charts)
+            $chart['STATES_MIX'] = (isset($out['GROUP']) && $out['GROUP'] != '') ? 0 : 1;
+            $chart['STATE_ROWS'] = 0;
 
             for ($i = 0; $i < $total; $i++) {
                 $properties[$i]['NUM'] = $i;
@@ -1447,7 +1450,21 @@ class charts extends module
             // series of one unit share an axis; an empty unit or "own axis" keeps one of its own
             $axis_of_unit = array();
             $axes = 0;
+            $states_axis = -1;
             for ($i = 0; $i < $total; $i++) {
+                $properties[$i]['STATES_AXIS'] = 0;
+                $properties[$i]['PANE_H'] = '';
+                if ($chart['SPECIAL'] == '' && $properties[$i]['KIND'] == 'states') {
+                    // all state rows are categories of one axis, the first of them holds it
+                    if ($states_axis < 0) {
+                        $states_axis = $i;
+                        $properties[$i]['STATES_AXIS'] = 1;
+                    }
+                    $properties[$i]['AXIS'] = $states_axis;
+                    $properties[$i]['AXIS_HIDDEN'] = ($states_axis == $i) ? 0 : 1;
+                    $properties[$i]['AXIS_SHARED'] = 0;
+                    continue;
+                }
                 $u = isset($properties[$i]['UNIT']) ? (string)$properties[$i]['UNIT'] : '';
                 if (!empty($properties[$i]['AXIS_OWN']) && $total > 1) $chart['MULTIPLE_AXIS'] = 1;
                 if ($u !== '' && empty($properties[$i]['AXIS_OWN']) && isset($axis_of_unit[$u])) {
@@ -1462,6 +1479,10 @@ class charts extends module
                     if ($u !== '' && empty($properties[$i]['AXIS_OWN'])) $axis_of_unit[$u] = $i;
                     $axes++;
                 }
+            }
+            if ($states_axis >= 0 && $chart['SPECIAL'] == '') {
+                // the rows of state bars are not counted: several axes only for lines of different units
+                $chart['MULTIPLE_AXIS'] = ($axes > 1) ? 1 : 0;
             }
             if ($chart['SPECIAL'] != '') {
                 // these charts are not split into group categories
@@ -1487,6 +1508,28 @@ class charts extends module
                     }
                 }
             }
+            if ($states_axis >= 0) {
+                // lines on top, state rows in the lower part of the plot
+                $rows = $chart['STATE_ROWS'];
+                $states_h = min(50, 8 + 8 * $rows);
+                $lines_h = 96 - $states_h;
+                $names = array();
+                for ($i = 0; $i < $total; $i++) {
+                    if ($properties[$i]['KIND'] == 'states' && $chart['SPECIAL'] == '') {
+                        $names[] = $properties[$i]['TITLE'];
+                    } else {
+                        $properties[$i]['PANE_H'] = (string)$lines_h;
+                    }
+                }
+                $properties[$states_axis]['STATES_NAMES'] = $names;
+                $properties[$states_axis]['STATES_TOP'] = (string)($lines_h + 4);
+                $properties[$states_axis]['STATES_H'] = (string)$states_h;
+                $properties[$states_axis]['STATES_LAST'] = (string)($rows - 1);
+            }
+            for ($i = 0; $i < $total; $i++) {
+                // the axis of a series is set when there are several axes or the series is a state row
+                $properties[$i]['YAXIS'] = (!empty($chart['MULTIPLE_AXIS']) || $properties[$i]['STATES_AXIS'] || ($properties[$i]['KIND'] == 'states' && $chart['SPECIAL'] == '')) ? (string)$properties[$i]['AXIS'] : '';
+            }
             if (isset($out['GROUP'])) $chart['GROUP'] = $out['GROUP'];
             if (isset($out['GROUP_CATEGORIES'])) $chart['GROUP_CATEGORIES'] = $out['GROUP_CATEGORIES'];
 
@@ -1508,6 +1551,14 @@ class charts extends module
                     $properties[$i]['OPPOSITE'] = 0;
                     $properties[$i]['AXIS'] = 0;
                     $properties[$i]['AXIS_HIDDEN'] = 0;
+                    $properties[$i]['YAXIS'] = '';
+                    $properties[$i]['PANE_H'] = '';
+                    if (!empty($properties[$i]['STATES_AXIS']) || ($properties[$i]['KIND'] == 'states' && $chart['SPECIAL'] == '')) {
+                        $properties[$i]['TYPE'] = 'spline';
+                        $properties[$i]['KIND'] = '';
+                        $properties[$i]['ROW'] = '';
+                        $properties[$i]['STATES_AXIS'] = 0;
+                    }
                     $new_chart['PROPERTIES'] = array($properties[$i]);
                     $new_chart['UNIQ_ID'] = 'chart_' . rand(0, 99999);
                     //$new_chart['HEIGHT']='200px';
@@ -1562,6 +1613,13 @@ class charts extends module
                 // ids of the id=config mode come from the address: they go into a URL inside a JS string
                 $charts[$k]['PROPERTIES'][$i]['ID_URL'] = rawurlencode(isset($prop['ID']) ? $prop['ID'] : '');
                 $charts[$k]['PROPERTIES'][$i]['PAIR_URL'] = rawurlencode(isset($prop['PAIR']) ? $prop['PAIR'] : '');
+                // y of the state bars: the row under the lines, or the series index on a chart of bars
+                $charts[$k]['PROPERTIES'][$i]['YROW'] = (isset($prop['ROW']) && $prop['ROW'] !== '') ? $prop['ROW'] : (isset($prop['SIDX']) ? $prop['SIDX'] : '');
+                if (isset($prop['STATES_NAMES']) && is_array($prop['STATES_NAMES'])) {
+                    $names = array();
+                    foreach ($prop['STATES_NAMES'] as $name) $names[] = "'" . $this->jsText($name) . "'";
+                    $charts[$k]['PROPERTIES'][$i]['STATES_CATS'] = implode(', ', $names);
+                }
             }
         }
         return $charts;
@@ -1579,6 +1637,8 @@ class charts extends module
     {
         $prop = &$properties[$i];
         $prop['KIND'] = '';
+        // row of a state bar placed after a line
+        $prop['ROW'] = '';
         // series index as text: the template compares it with ""
         $prop['SIDX'] = (string)$i;
         $prop['PAIR'] = '';
@@ -1622,6 +1682,12 @@ class charts extends module
             $prop['KIND'] = 'delta';
         } elseif ($prop['TYPE'] == 'arearange' || $prop['TYPE'] == 'columnrange') {
             $prop['KIND'] = 'range';
+        } elseif ($prop['TYPE'] == 'xrange' && !empty($chart['STATES_MIX']) && $chart['HISTORY_DEPTH'] > 0) {
+            // state bars after a line keep their type: a row under the lines
+            $prop['KIND'] = 'states';
+            $row = isset($chart['STATE_ROWS']) ? (int)$chart['STATE_ROWS'] : 0;
+            $prop['ROW'] = (string)$row;
+            $chart['STATE_ROWS'] = $row + 1;
         } elseif (in_array($prop['TYPE'], array('heatmap', 'xrange', 'windrose', 'xy'), true)) {
             // whole-chart types placed after the first series are drawn as a plain line
             $prop['TYPE'] = 'spline';
@@ -2274,6 +2340,9 @@ class charts extends module
             return $chart_config;
         }
         $chart['SPECIAL'] = ($chart['HISTORY_DEPTH'] > 0 && in_array($first, array('heatmap', 'xrange', 'windrose', 'xy'), true)) ? $first : '';
+        $chart_ui = $this->parseChartUi($this->chartUiValue($chart));
+        $chart['STATES_MIX'] = ($chart_ui['group'] == '') ? 1 : 0;
+        $chart['STATE_ROWS'] = 0;
         $layout = $properties;
         foreach ($layout as $i => $prop) {
             $this->seriesLayout($chart, $layout, $i);
@@ -2303,7 +2372,7 @@ class charts extends module
             }
             if ($prop['KIND'] == 'states') {
                 foreach ($history as $k => $p) {
-                    $history[$k] = (object)array('x' => $p[0], 'x2' => $p[1], 'y' => $idx, 'v' => $p[2]);
+                    $history[$k] = (object)array('x' => $p[0], 'x2' => $p[1], 'y' => ($prop['ROW'] !== '') ? (int)$prop['ROW'] : $idx, 'v' => $p[2]);
                 }
             } elseif ($prop['KIND'] == 'scatter') {
                 foreach ($history as $k => $p) {
