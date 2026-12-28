@@ -5,9 +5,9 @@
  [#if VIEW_MODE="search_charts" || VIEW_MODE=""#]
   [#inc charts_search_admin.html#]
 <hr size="1">
-Usage: <b>&#091#module name="charts"#&#093</b>
- or
- Link: <b><a href="<#ROOTHTML#>module/charts.html" target="_blank"><#ROOTHTML#>module/charts.html</a></b>
+<#LANG_CHARTS_USAGE#>: <b>&#091#module name="charts"#&#093</b>
+ <#LANG_CHARTS_OR#>
+ <#LANG_CHARTS_LINK#>: <b><a href="<#ROOTHTML#>module/charts.html" target="_blank"><#ROOTHTML#>module/charts.html</a></b>
 
  [#endif VIEW_MODE#]
  <!-- / table charts search -->
@@ -39,9 +39,9 @@ Usage: <b>&#091#module name="charts"#&#093</b>
 
 [#if ID!=""#]
 <hr size="1">
-Usage: <b>&#091#module name="charts" id="<#ID#>"#&#093</b> or <b>&#091#module name="charts" id="<#ID#>" width="100%" height="400" interval="3600"  enable_fullscreen="1"#&#093</b>
- or
- Link: <b><a href="<#ROOTHTML#>module/charts.html?id=<#ID#>" target="_blank"><#ROOTHTML#>module/charts.html?id=<#ID#></a></b>
+<#LANG_CHARTS_USAGE#>: <b>&#091#module name="charts" id="<#ID#>"#&#093</b> <#LANG_CHARTS_OR#> <b>&#091#module name="charts" id="<#ID#>" width="100%" height="400" interval="3600"  enable_fullscreen="1"#&#093</b>
+ <#LANG_CHARTS_OR#>
+ <#LANG_CHARTS_LINK#>: <b><a href="<#ROOTHTML#>module/charts.html?id=<#ID#>" target="_blank"><#ROOTHTML#>module/charts.html?id=<#ID#></a></b>
 [#inc charts_preview.html#]
 [#endif#]
 

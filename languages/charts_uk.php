@@ -210,6 +210,22 @@ $dictionary = array(
 	'CHARTS_LOG_BASE' => 'Нуль логарифмічної шкали',
 	'CHARTS_LOG_NEGATIVE' => 'Лише менше нуля (порядки вниз)',
 	'CHARTS_STATE_NAMES_EXAMPLE' => "0=Вимк\n1=Увімк\n2=Аварія #ff0000",
+	'CHARTS_USAGE' => 'Використання',
+	'CHARTS_LINK' => 'Посилання',
+	'CHARTS_OR' => 'або',
+	'CHARTS_HIGHCHARTS_SETUP' => 'Налаштування Highcharts',
+	'CHARTS_TYPE_SPLINE' => 'Згладжена лінія',
+	'CHARTS_TYPE_SPLINE_MIN' => 'Згладжена лінія (без маркерів)',
+	'CHARTS_TYPE_COLUMN' => 'Стовпці',
+	'CHARTS_TYPE_AREA' => 'Область',
+	'CHARTS_TYPE_AREA_STACK' => 'Область (з накопиченням)',
+	'CHARTS_TYPE_GAUGE' => 'Шкала',
+	'CHARTS_TYPE_SOLIDGAUGE' => 'Кругова шкала',
+	'CHARTS_TYPE_PIE' => 'Кругова діаграма',
+	'CHARTS_RANGE_FROM' => 'Від',
+	'CHARTS_RANGE_TO' => 'До',
+	'CHARTS_RANGE_ZOOM' => 'Період',
+	'CHARTS_LOG_IMAGE_ERROR' => 'Помилка зображення графіка %s: %s',
 );
 
 foreach ($dictionary as $key => $value) {

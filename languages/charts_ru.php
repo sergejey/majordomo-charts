@@ -209,6 +209,22 @@ $dictionary = array(
 	'CHARTS_LOG_BASE' => 'Ноль логарифмической шкалы',
 	'CHARTS_LOG_NEGATIVE' => 'Только меньше нуля (порядки вниз)',
 	'CHARTS_STATE_NAMES_EXAMPLE' => "0=Выкл\n1=Вкл\n2=Авария #ff0000",
+	'CHARTS_USAGE' => 'Использование',
+	'CHARTS_LINK' => 'Ссылка',
+	'CHARTS_OR' => 'или',
+	'CHARTS_HIGHCHARTS_SETUP' => 'Настройка Highcharts',
+	'CHARTS_TYPE_SPLINE' => 'Сглаженная линия',
+	'CHARTS_TYPE_SPLINE_MIN' => 'Сглаженная линия (без маркеров)',
+	'CHARTS_TYPE_COLUMN' => 'Столбцы',
+	'CHARTS_TYPE_AREA' => 'Область',
+	'CHARTS_TYPE_AREA_STACK' => 'Область (с накоплением)',
+	'CHARTS_TYPE_GAUGE' => 'Шкала',
+	'CHARTS_TYPE_SOLIDGAUGE' => 'Круговая шкала',
+	'CHARTS_TYPE_PIE' => 'Круговая диаграмма',
+	'CHARTS_RANGE_FROM' => 'С',
+	'CHARTS_RANGE_TO' => 'По',
+	'CHARTS_RANGE_ZOOM' => 'Период',
+	'CHARTS_LOG_IMAGE_ERROR' => 'Ошибка картинки графика %s: %s',
 );
 
 foreach ($dictionary as $key => $value) {

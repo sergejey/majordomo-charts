@@ -190,14 +190,14 @@
   <td valign="top"><input type="text" class="form-control input-sm" name="unit[#ID#]" id="unit[#ID#]" value="[#UNIT#]"></td>
   <td valign="top"><select class="form-control input-sm" name="type[#ID#]">
     [#if "<#HISTORY_DEPTH#>"!="0"#]
-    <option value="spline">Spline
-    <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]>Spline (no markers)
+    <option value="spline"><#LANG_CHARTS_TYPE_SPLINE#>
+    <option value="spline_min"[#if TYPE="spline_min"#] selected[#endif#]><#LANG_CHARTS_TYPE_SPLINE_MIN#>
     <option value="line"[#if TYPE="line"#] selected[#endif#]><#LANG_CHARTS_TYPE_LINE#>
     <option value="step"[#if TYPE="step"#] selected[#endif#]><#LANG_CHARTS_TYPE_STEP#>
-    <option value="column"[#if TYPE="column"#] selected[#endif#]>Column
+    <option value="column"[#if TYPE="column"#] selected[#endif#]><#LANG_CHARTS_TYPE_COLUMN#>
     <option value="delta"[#if TYPE="delta"#] selected[#endif#]><#LANG_CHARTS_TYPE_DELTA#>
-    <option value="area"[#if TYPE="area"#] selected[#endif#]>Area
-    <option value="area_stack"[#if TYPE="area_stack"#] selected[#endif#]>Area (Stacking)
+    <option value="area"[#if TYPE="area"#] selected[#endif#]><#LANG_CHARTS_TYPE_AREA#>
+    <option value="area_stack"[#if TYPE="area_stack"#] selected[#endif#]><#LANG_CHARTS_TYPE_AREA_STACK#>
     <option value="arearange"[#if TYPE="arearange"#] selected[#endif#]><#LANG_CHARTS_TYPE_AREARANGE#>
     <option value="columnrange"[#if TYPE="columnrange"#] selected[#endif#]><#LANG_CHARTS_TYPE_COLUMNRANGE#>
     <option value="heatmap"[#if TYPE="heatmap"#] selected[#endif#]><#LANG_CHARTS_TYPE_HEATMAP#>
@@ -206,9 +206,9 @@
     <option value="scatter"[#if TYPE="scatter"#] selected[#endif#]><#LANG_CHARTS_TYPE_SCATTER#>
     <option value="xy"[#if TYPE="xy"#] selected[#endif#]><#LANG_CHARTS_TYPE_XY#>
 	[#else#]
-	<option value="gauge">Gauge
-	<option value="solidgauge"[#if TYPE="solidgauge"#] selected[#endif#]>Solid Gauge
-    <option value="pie"[#if TYPE="pie"#] selected[#endif#]>Pie
+	<option value="gauge"><#LANG_CHARTS_TYPE_GAUGE#>
+	<option value="solidgauge"[#if TYPE="solidgauge"#] selected[#endif#]><#LANG_CHARTS_TYPE_SOLIDGAUGE#>
+    <option value="pie"[#if TYPE="pie"#] selected[#endif#]><#LANG_CHARTS_TYPE_PIE#>
     <option value="bar"[#if TYPE="bar"#] selected[#endif#]><#LANG_CHARTS_TYPE_BAR#>
 	[#endif#]
    </select>
