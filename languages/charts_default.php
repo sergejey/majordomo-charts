@@ -224,6 +224,7 @@ $dictionary = array(
 	'CHARTS_RANGE_FROM' => 'From',
 	'CHARTS_RANGE_TO' => 'To',
 	'CHARTS_RANGE_ZOOM' => 'Period',
+	'CHARTS_LOG_IMAGE_ERROR' => 'Chart %s picture: %s',
 );
 
 foreach ($dictionary as $key => $value) {

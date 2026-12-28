@@ -224,6 +224,7 @@ $dictionary = array(
 	'CHARTS_RANGE_FROM' => 'С',
 	'CHARTS_RANGE_TO' => 'По',
 	'CHARTS_RANGE_ZOOM' => 'Период',
+	'CHARTS_LOG_IMAGE_ERROR' => 'Ошибка картинки графика %s: %s',
 );
 
 foreach ($dictionary as $key => $value) {
