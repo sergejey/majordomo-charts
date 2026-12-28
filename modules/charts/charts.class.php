@@ -2511,6 +2511,27 @@ class charts extends module
         foreach (array('decimalPoint' => 'CHARTS_DECIMAL_POINT', 'thousandsSep' => 'CHARTS_THOUSANDS_SEP') as $k => $c) {
             if (defined('LANG_' . $c)) $lang[$k] = constant('LANG_' . $c);
         }
+        // export and date strings Highcharts needs when a picture is drawn without the page
+        $texts = array(
+            'loading' => 'LOADING',
+            'printChart' => 'CHARTS_PRINT',
+            'exportButtonTitle' => 'EXPORT',
+            'rangeSelectorFrom' => 'CHARTS_RANGE_FROM',
+            'rangeSelectorTo' => 'CHARTS_RANGE_TO',
+            'rangeSelectorZoom' => 'CHARTS_RANGE_ZOOM',
+            'resetZoom' => 'CHARTS_RESET_ZOOM',
+            'resetZoomTitle' => 'CHARTS_RESET_ZOOM_TITLE'
+        );
+        foreach ($texts as $k => $c) {
+            if (defined('LANG_' . $c)) $lang[$k] = constant('LANG_' . $c);
+        }
+        if (!isset($lang['printButtonTitle'])) {
+            $lang['printButtonTitle'] = isset($lang['printChart']) ? $lang['printChart'] : 'Print';
+        }
+        $download = defined('LANG_DOWNLOAD') ? LANG_DOWNLOAD : 'Download';
+        foreach (array('PNG', 'JPEG', 'PDF', 'SVG') as $ext) {
+            $lang['download' . $ext] = $download . ' ' . $ext;
+        }
         return (object)$lang;
     }
 
@@ -2622,19 +2643,12 @@ class charts extends module
             // Тема/стиль оформления
             $resources['files'] = "http://code.highcharts.com/themes/" . $theme . ".js";
 
-            // Русская локализация
+            // Locale of labels Highcharts draws on the picture — from the language files
             $timezone = 0 - date('Z') / 60;
-            $options = '{
-                        "time": { "timezoneOffset": "' . $timezone . '"},
-                        "lang":{"loading":"Загрузка...",
-                        "months":["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"],
-                        "shortMonths":["Янв","Фев","Март","Апр","Май","Июнь","Июль","Авг","Сент","Окт","Нояб","Дек"],
-                        "weekdays":["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"],
-                        "shortWeekdays":["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
-                        "exportButtonTitle":"Экспорт","printButtonTitle":"Печать","rangeSelectorFrom":"С","rangeSelectorTo":"По","rangeSelectorZoom":"Период",
-                        "downloadPNG":"Скачать PNG","downloadJPEG":"Скачать JPEG","downloadPDF":"Скачать PDF","downloadSVG":"Скачать SVG",
-                        "printChart":"Напечатать график","resetZoom":"Сбросить зум","resetZoomTitle":"Сбросить зум",
-                        "thousandsSep":" ","decimalPoint":"."}}';
+            $options = json_encode(array(
+                'time' => array('timezoneOffset' => (string)$timezone),
+                'lang' => $this->imageLang()
+            ), JSON_UNESCAPED_UNICODE);
 
             // Сервис API Highcharts
             $url = 'https://export.highcharts.com/';

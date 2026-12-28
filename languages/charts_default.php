@@ -209,6 +209,21 @@ $dictionary = array(
 	'CHARTS_LOG_BASE' => 'Zero of the log scale',
 	'CHARTS_LOG_NEGATIVE' => 'Below zero only (orders downwards)',
 	'CHARTS_STATE_NAMES_EXAMPLE' => "0=Off\n1=On\n2=Alarm #ff0000",
+	'CHARTS_USAGE' => 'Usage',
+	'CHARTS_LINK' => 'Link',
+	'CHARTS_OR' => 'or',
+	'CHARTS_HIGHCHARTS_SETUP' => 'Highcharts Setup',
+	'CHARTS_TYPE_SPLINE' => 'Spline',
+	'CHARTS_TYPE_SPLINE_MIN' => 'Spline (no markers)',
+	'CHARTS_TYPE_COLUMN' => 'Column',
+	'CHARTS_TYPE_AREA' => 'Area',
+	'CHARTS_TYPE_AREA_STACK' => 'Area (Stacking)',
+	'CHARTS_TYPE_GAUGE' => 'Gauge',
+	'CHARTS_TYPE_SOLIDGAUGE' => 'Solid Gauge',
+	'CHARTS_TYPE_PIE' => 'Pie',
+	'CHARTS_RANGE_FROM' => 'From',
+	'CHARTS_RANGE_TO' => 'To',
+	'CHARTS_RANGE_ZOOM' => 'Period',
 );
 
 foreach ($dictionary as $key => $value) {
